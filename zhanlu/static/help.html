@@ -19,7 +19,7 @@ pre{background:#fff;border:1px solid #e5e6eb;border-radius:6px;padding:12px;font
 ul{font-size:13px;padding-left:20px}li{margin:4px 0}
 </style></head><body>
 <h1>Zhanlu 群指令完整用法</h1>
-<p class="tip">生成时间：2026-12-02 22:37:53<br>在企业微信群发送指令（可带 @机器人 前缀），执行结果以「【群指令回执】」开头推回你的个人微信。</p>
+<p class="tip">生成时间：2026-12-02 23:27:51<br>在企业微信群发送指令（可带 @机器人 前缀），执行结果以「【群指令回执】」开头推回你的个人微信。</p>
 <div class="cards"><div class="card"><b>13</b><span>指令条数</span></div><div class="card"><b>2 类</b><span>稳定短码 S / W</span></div><div class="card"><b>执行/审核分离</b><span>executor / 只读 reviewer</span></div></div>
 <h2>指令总表</h2>
 <div class="scroll"><table><thead><tr><th>分类</th><th>指令写法</th><th>说明</th><th>示例</th></tr></thead><tbody><tr><td class="grp">查看</td><td><code>状态 / status</code></td><td>查看 zhanlu 状态快照：守护进程、活跃会话、待办进度、token 消耗</td><td><code class="ex">状态</code></td></tr>
@@ -58,7 +58,7 @@ ul{font-size:13px;padding-left:20px}li{margin:4px 0}
 <ul>
 <li>只响应<b>授权人</b>发的消息；白名单之外的文字一律拒绝并回显帮助。</li>
 <li>任务类指令走 <code>executor</code> agent（可执行命令、写文件）；「审核」走只读 <code>reviewer</code>；均带 <code>--pure</code>（不加载外部 MCP）、超时、日志、微信回执。</li>
-<li>任务 300 秒未结束<b>不会被杀</b>：转后台继续执行，完成后自动把完整结果回推微信（任务号见回执）；总上限 1800 秒。</li>
+<li>任务 300 秒未结束<b>不会被杀</b>：转后台继续执行，完成后自动把完整结果回推微信（任务号见回执）；<b>总上限 3600 秒（1 小时）</b>，可在 <code>commander_config.json</code> 用 <code>hard_timeout</code> 调整。</li>
 <li>「续」只读审核会话时会自动以 executor 身份覆盖其只读权限快照，执行类任务可正常跑命令。</li>
 <li>ffmpeg 等工具链的环境速查表已写入 executor agent 提示，禁止全盘遍历，直接用已验证的绝对路径。</li>
 <li><b>回执只含本次回答</b>：zhanlu 改用结构化事件输出，会话历史回放、<code>background_process</code> 日志、<code>$ sleep</code> 等工具过程不再混入回执。因此多数「任务」「续」回执是<b>短文本直发、0 提交</b>，只有确实很长的最终回答才生成在线链接。</li>
