@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【群指令回执】续 S55D667 切工作分支，并确保mr分支最新代码同步工</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>【群指令回执】续 S55D667 切工作分支，并确保mr分支最新代码同步工</h1><div class="meta">生成时间：2026-12-02 22:19:54 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"（会话: Tool Executor 项目交接）\n> executor · moma/glm-5.3-flash\n\n$ git fetch origin && printf '%s\\n' '--- remote MR ---' && git ls-remote origin refs/heads/mr/tool-error-domain && printf '%s\\n' '--- local branches ---' && git rev-parse feature/guest-tool-executor mr/tool-error-domain && printf '%s\\n' '--- main incoming ---' && git log --oneline HEAD..origin/dev_cutt_4.0.0 && printf '%s\\n' '--- switch feature ---' && git switch feature/guest-tool-executor && git status --short --branch\n--- remote MR ---\n\n40da879ac72f76e7cf7a0e828cd47c2b34eb5d36\trefs/heads/mr/tool-error-domain\n--- local branches ---\n7c35376c546e2ca45a6ac06753a2234fabab9a23\n40da879ac72f76e7cf7a0e828cd47c2b34eb5d36\n--- main incoming ---\n--- switch feature ---\nAlready on 'feature/guest-tool-executor'\nYour branch is ahead of 'origin/dev_cutt_4.0.0' by 1 commit.\n  (use \"git push\" to publish your local commits)\n## feature/guest-tool-executor...origin/dev_cutt_4.0.0 [ahead 1]\n\n$ git fetch origin && printf '%s\\n' '--- remote MR ---' && git ls-remote origin refs/heads/mr/guest-tool-capability && printf '%s\\n' '--- local branches ---' && git rev-parse feature/guest-tool-executor mr/guest-tool-capability && printf '%s\\n' '--- main incoming ---' && git log --oneline HEAD..origin/dev_cutt_4.0.0 && printf '%s\\n' '--- switch feature ---' && git switch feature/guest-tool-executor && git status --short --branch\nFrom ssh://code-cmss.rdcloud.4c.hq.cmcc:8022/osc/CMSS/CTP/ctp_agent\n * [new branch]      mr/guest-tool-capability -> origin/mr/guest-tool-capability\n\n--- remote MR ---\n\n09576ccaf20fded28111bc3c371fa8075b2c098c\trefs/heads/mr/guest-tool-capability\n--- local branches ---\n09576ccaf20fded28111bc3c371fa8075b2c098c\n09576ccaf20fded28111bc3c371fa8075b2c098c\n--- main incoming ---\n--- switch feature ---\nAlready on 'feature/guest-tool-executor'\nYour branch is ahead of 'origin/dev_cutt_4.0.0' by 1 commit.\n  (use \"git push\" to publish your local commits)\n## feature/guest-tool-executor...origin/dev_cutt_4.0.0 [ahead 1]\n?? docs/design/Guest_Tool_Executor_V2.9.md\n\n两仓均已切到工作分支。Agent 三方一致；common 的 MR 分支是 cherry-pick 提交（40da879），与工作分支提交（7c35376）hash 不同但应为同一代码树，核验一下。\n$ git diff --stat feature/guest-tool-executor mr/tool-error-domain && printf '%s\\n' '--- diff exit code above; empty means identical trees ---' && git diff --quiet feature/guest-tool-executor mr/tool-error-domain && printf '%s\\n' 'common: feature tree == mr tree'\n--- diff exit code above; empty means identical trees ---\ncommon: feature tree == mr tree\n\n两仓已完成核对，均无需额外同步操作，当前状态即一致。\n\n## ctp_agent\n\n- 工作分支：`feature/guest-tool-executor`（已切换，当前所在）\n- 三方哈希完全一致：远程 MR = 本地 MR = 工作分支 = `09576cc`\n- 主分支无新提交，工作区仅 V2.9 文档未跟踪。\n\n## ctp_common\n\n- 工作分支：`feature/guest-tool-executor`（已切换，当前所在）\n- 远程 MR = 本地 MR = `40da879`（cherry-pick 提交）\n- 工作分支提交 `7c35376` 与 MR 分支代码树经 `git diff` 核验**完全一致**（hash 不同仅因 cherry-pick，内容相同）\n- 主分支无新提交，工作区干净。\n\n两仓均处于最新同步状态：工作分支包含 MR 分支的全部最新代码，远程 MR 分支也无评审期间的新改动需要取回。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
