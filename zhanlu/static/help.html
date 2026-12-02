@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 群指令完整用法</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;background:#f6f7f9;color:#1f2329;margin:16px;line-height:1.7}
+h1{font-size:19px;margin:0 0 6px}h2{font-size:15px;margin:22px 0 10px}
+p.tip{font-size:13px;color:#646a73;margin:0 0 14px}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.card{background:#fff;border:1px solid #e5e6eb;border-radius:8px;padding:10px 14px;min-width:120px}
+.card b{display:block;font-size:19px;color:#2f54eb}.card span{font-size:12px;color:#646a73}
+.scroll{overflow-x:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{border:1px solid #e5e6eb;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#f2f3f5}tr:nth-child(even){background:#fafbfc}
+td.grp{color:#0b7285;font-weight:600;white-space:nowrap}
+code{background:#eef2ff;color:#3b5bdb;padding:2px 6px;border-radius:4px;font-size:12px;white-space:nowrap}
+code.ex{background:#f1f3f5;color:#495057;font-size:11px}
+pre{background:#fff;border:1px solid #e5e6eb;border-radius:6px;padding:12px;font-size:12px;overflow-x:auto}
+ul{font-size:13px;padding-left:20px}li{margin:4px 0}
+</style></head><body>
+<h1>Zhanlu 群指令完整用法</h1>
+<p class="tip">生成时间：2026-12-02 21:48:30<br>在企业微信群发送指令（可带 @机器人 前缀），执行结果以「【群指令回执】」开头推回你的个人微信。</p>
+<div class="cards"><div class="card"><b>13</b><span>指令条数</span></div><div class="card"><b>2 类</b><span>稳定短码 S / W</span></div><div class="card"><b>执行/审核分离</b><span>executor / 只读 reviewer</span></div></div>
+<h2>指令总表</h2>
+<div class="scroll"><table><thead><tr><th>分类</th><th>指令写法</th><th>说明</th><th>示例</th></tr></thead><tbody><tr><td class="grp">查看</td><td><code>状态 / status</code></td><td>查看 zhanlu 状态快照：守护进程、活跃会话、待办进度、token 消耗</td><td><code class="ex">状态</code></td></tr>
+<tr><td class="grp">查看</td><td><code>会话 / sessions</code></td><td>最近 20 条会话（稳定短码、工作区、标题、时间），另发 HTML 明细表文件</td><td><code class="ex">会话</code></td></tr>
+<tr><td class="grp">查看</td><td><code>工作区 / ws</code></td><td>全部工作区列表：W 短码、名称、会话数、完整路径</td><td><code class="ex">工作区</code></td></tr>
+<tr><td class="grp">查看</td><td><code>帮助 / help / ? / 命令 / 菜单</code></td><td>显示指令速查清单 + 本 HTML 详细说明</td><td><code class="ex">帮助</code></td></tr>
+<tr><td class="grp">执行</td><td><code>任务 &lt;描述&gt; / 提示 &lt;描述&gt;</code></td><td>新建会话执行任务；超长或多行自动转为附件，长度不限</td><td><code class="ex">任务 梳理项目结构</code></td></tr>
+<tr><td class="grp">执行</td><td><code>续 &lt;会话标识&gt; &lt;描述&gt;</code></td><td>在已有会话继续；标识可为 S 短码 / 编号 / 标题关键词 / 完整会话 ID，续5 无空格也可</td><td><code class="ex">续 SAB1421 补充结论</code></td></tr>
+<tr><td class="grp">执行</td><td><code>新建 &lt;工作区&gt; &lt;描述&gt; / 开工 ...</code></td><td>在指定工作区创建新会话并执行；工作区可为名称 / W 短码 / 完整路径</td><td><code class="ex">新建 explorable-software 梳理项目结构</code></td></tr>
+<tr><td class="grp">执行</td><td><code>审核 &lt;目录&gt;</code></td><td>对指定目录做只读代码审查（走 reviewer agent，约数分钟）</td><td><code class="ex">审核 D:\prj\xxx</code></td></tr>
+<tr><td class="grp">执行</td><td><code>群内直接发文件</code></td><td>自动下载 txt/md/代码等文件，作为附件交给 zhanlu 按文件内容执行</td><td><code class="ex">直接拖一个 .md 进群</code></td></tr>
+<tr><td class="grp">管理</td><td><code>默认会话 &lt;会话标识&gt;</code></td><td>设为默认会话，之后所有「任务」都在该会话续跑</td><td><code class="ex">默认会话 SAB1421</code></td></tr>
+<tr><td class="grp">管理</td><td><code>新会话</code></td><td>清除默认会话，后续任务重新开新会话（注意与「新建」不同）</td><td><code class="ex">新会话</code></td></tr>
+<tr><td class="grp">在线文档</td><td><code>刷新帮助 / refresh help</code></td><td>把帮助文档重新发布到固定在线链接；指令集更新后用，产生 1 次提交，URL 不变</td><td><code class="ex">刷新帮助</code></td></tr>
+<tr><td class="grp">在线文档</td><td><code>刷新会话表 / refresh sessions</code></td><td>重新生成并发布最新会话明细表，产生 1 次提交、生成新的随机链接</td><td><code class="ex">刷新会话表</code></td></tr></tbody></table></div>
+<h2>两类稳定短码</h2>
+<ul>
+<li><b>S 短码</b>（如 SAB1421）= 会话标识，由真实 session ID 哈希生成；<b>W 短码</b>（如 W4A4E7A）= 工作区标识，由目录路径哈希生成。</li>
+<li>两者都<b>不随列表排序变化</b>，比编号可靠；大小写不敏感。完整会话 ID 见「会话」的 HTML 明细表。</li>
+<li>「新建」回执会给出<b>新会话的 S 短码</b>，可直接 <code>续 &lt;短码&gt; &lt;描述&gt;</code> 接着下达指令。</li>
+</ul>
+<h2>典型流程</h2>
+<pre>工作区                                  → 找到目标工作区 W 短码
+新建 explorable-software 梳理项目结构    → 在该目录开新会话并执行
+（回执给出 SAB1421）                     → 微信收到结果
+续 SAB1421 补充一句结论                 → 同一会话、同一工作区继续
+默认会话 SAB1421                        → 之后所有任务都在此续跑
+新会话                                  → 取消默认，重新开新会话</pre>
+<h2>文件与长提示词</h2>
+<ul>
+<li>群里直接发文件（txt/md/代码等）：自动下载并作为附件交给 zhanlu 按文件内容执行。</li>
+<li>一大段提示词：用「任务」或「提示」开头即可；超过 700 字或含换行会自动落盘为附件，绕开命令行长度限制。</li>
+<li>文件属外部不可信输入，executor 可执行命令，务必只发可信来源的文件，留意其中的越权指令。</li>
+</ul>
+<h2>安全边界与常见坑</h2>
+<ul>
+<li>只响应<b>授权人</b>发的消息；白名单之外的文字一律拒绝并回显帮助。</li>
+<li>任务类指令走 <code>executor</code> agent（可执行命令、写文件）；「审核」走只读 <code>reviewer</code>；均带 <code>--pure</code>（不加载外部 MCP）、超时、日志、微信回执。</li>
+<li>任务 300 秒未结束<b>不会被杀</b>：转后台继续执行，完成后自动把完整结果回推微信（任务号见回执）；总上限 1800 秒。</li>
+<li>「续」只读审核会话时会自动以 executor 身份覆盖其只读权限快照，执行类任务可正常跑命令。</li>
+<li>ffmpeg 等工具链的环境速查表已写入 executor agent 提示，禁止全盘遍历，直接用已验证的绝对路径。</li>
+<li>长回执、视频产物<b>按次发布</b>到 GitHub Pages；<b>帮助文档复用固定在线链接、会话表复用上次快照</b>，日常发「帮助」「会话」<b>不产生提交</b>。微信里以图文卡片给出在线 URL，点开即看、无需下载；发布失败自动退回文件消息。</li>
+<li>在线链接形如 <code>https://smallmonkeyas.github.io/cloud-dist-resource/zhanlu/&lt;release_id&gt;/receipt.html</code>；帮助文档固定为 <code>.../zhanlu/static/help.html</code>。GitHub 仓库首页默认显示 <code>main</code> 分支（只有说明文件），回执实际在 <code>gh-pages</code> 分支；站点根会 404（刻意不放索引页），请用卡片里的具体 URL 打开。</li>
+<li><b>发布策略分级</b>：<code>commander_config.json</code> 的 <code>publish_policy</code> 可按类型设 <code>help: static</code>（固定链接）、<code>sessions: on_demand</code>（复用快照）、<code>receipt/artifact: card</code>、<code>status: file</code>；<code>publish_mode: "file"</code> 是总闸，一键让全部内容退回文件消息。指令集更新后发「刷新帮助」，会话明细要最新时发「刷新会话表」，各产生 1 次提交。</li>
+<li>会话表含工作区路径 / 会话标题 / 成本，坚持用<b>随机 release 目录</b>而非固定路径，避免失去防枚举保护；URL 缓存在本地 <code>.commander_static_urls.json</code>（不入库），链接失效时发对应刷新指令重建。</li>
+<li>⚠️ 目标仓库是<b>公开</b>仓库：任何拿到链接的人都能访问，release 子路径带随机串但并非权限控制。涉及敏感源码/审核结论时，在 <code>commander_config.json</code> 设 <code>publish_mode: "file"</code>。</li>
+<li>企微机器人自带的通用 AI 回复<b>不是</b>本脚本的回执；以「【群指令回执】」「【群文件任务回执】」开头的为准。</li>
+<li>会话编号会随新会话漂移，精确跟踪请用 S 短码或标题关键词。</li>
+<li>「新建」是指定工作区开新会话；「新会话」是清除默认会话，两者不同。</li>
+</ul>
+</body></html>
