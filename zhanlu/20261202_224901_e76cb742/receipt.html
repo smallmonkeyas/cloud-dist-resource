@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【群指令回执】续 S55D667 批次1</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>【群指令回执】续 S55D667 批次1</h1><div class="meta">生成时间：2026-12-02 22:49:01 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"（会话: Tool Executor 项目交接）\n## 批次 1 状态汇总\n\n**名称**：能力目录与策略准入 + 错误码统一\n\n### 交付内容\n\n**ctp_agent（提交 `09576cc`，841 行）**\n- 新增 `capability/CToolCapabilityRegistry`：发布 9 个 File/Process 工具，含参数/结果 Schema、UTF-8 字节预算、控制工具 `invokeAllowed=false`；\n- 新增 `capability/CPolicyGate`：INVOKE 顶层 `tool_id/args/deadline_ms` 校验 + Schema 递归准入；\n- `CGuestToolModule` 接入目录与准入，准入通过返回 `NOT_ACCEPTED/BUSY`（带退避原因），不分配 E；\n- `CToolResultSender` 区分 RESULT 与 STATUS_REPLY 负载；\n- 关键类补齐 Doxygen 图表注释（协作图、映射图、准入流程图、回包分流图）。\n\n**ctp_common（提交 `7c35376`，94 行）**\n- `DOMAIN_TOOL_EXECUTOR=7` 扩展域 + `ERR_TOOL_*` 公共错误码 + 字符串映射 + 测试；\n- 删除 `protocol/ctp/enums.h` 独立 `ToolErrorCode` 枚举。\n\n**PoC 树（未提交，工作区迁移完成）**\n- 264 处引用迁到 `Ctp::ErrCode`，4 个 target 补 `error/include`。\n\n### 验证结果\n\n- 能力测试 15 项 PASS、错误库测试 17 项 PASS；\n- 正式树 Win64 Debug 完整编译通过（MR 分支单独验证）；\n- PoC `local_tool_mcp` 编译链接通过；\n- 治理审核 `findings=0`。\n\n### MR 状态\n\n| 仓库 | MR 分支 | 提交 | 状态 |\n|---|---|---|---|\n| ctp_common | `mr/tool-error-domain` | `40da879` | 已推送，待灵畿评审 |\n| ctp_agent | `mr/guest-tool-capability` | `09576cc` | 已推送，待灵畿评审，**须在 common 合入后合入** |\n\n### 批次内遗留\n\n- 设计文档\"当前实现基线\"未更新（按你要求暂缓）；\n- SDK 侧需按扩展域数值（`0x007003E9` 等）同步；\n- `SUCCEEDED/FAILED` 宏重定义警告（框架既有，待 Owner 裁决）；\n- PoC 主服务因 Qt5 MSVC 环境限制未完整构建。\n\n批次 1 开发与验证全部完成，当前处于 MR 评审阶段，可并行启动批次 2（调度与任务台账）。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
