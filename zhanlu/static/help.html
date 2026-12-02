@@ -19,7 +19,7 @@ pre{background:#fff;border:1px solid #e5e6eb;border-radius:6px;padding:12px;font
 ul{font-size:13px;padding-left:20px}li{margin:4px 0}
 </style></head><body>
 <h1>Zhanlu 群指令完整用法</h1>
-<p class="tip">生成时间：2026-12-02 21:48:30<br>在企业微信群发送指令（可带 @机器人 前缀），执行结果以「【群指令回执】」开头推回你的个人微信。</p>
+<p class="tip">生成时间：2026-12-02 22:37:53<br>在企业微信群发送指令（可带 @机器人 前缀），执行结果以「【群指令回执】」开头推回你的个人微信。</p>
 <div class="cards"><div class="card"><b>13</b><span>指令条数</span></div><div class="card"><b>2 类</b><span>稳定短码 S / W</span></div><div class="card"><b>执行/审核分离</b><span>executor / 只读 reviewer</span></div></div>
 <h2>指令总表</h2>
 <div class="scroll"><table><thead><tr><th>分类</th><th>指令写法</th><th>说明</th><th>示例</th></tr></thead><tbody><tr><td class="grp">查看</td><td><code>状态 / status</code></td><td>查看 zhanlu 状态快照：守护进程、活跃会话、待办进度、token 消耗</td><td><code class="ex">状态</code></td></tr>
@@ -61,7 +61,8 @@ ul{font-size:13px;padding-left:20px}li{margin:4px 0}
 <li>任务 300 秒未结束<b>不会被杀</b>：转后台继续执行，完成后自动把完整结果回推微信（任务号见回执）；总上限 1800 秒。</li>
 <li>「续」只读审核会话时会自动以 executor 身份覆盖其只读权限快照，执行类任务可正常跑命令。</li>
 <li>ffmpeg 等工具链的环境速查表已写入 executor agent 提示，禁止全盘遍历，直接用已验证的绝对路径。</li>
-<li>长回执、视频产物<b>按次发布</b>到 GitHub Pages；<b>帮助文档复用固定在线链接、会话表复用上次快照</b>，日常发「帮助」「会话」<b>不产生提交</b>。微信里以图文卡片给出在线 URL，点开即看、无需下载；发布失败自动退回文件消息。</li>
+<li><b>回执只含本次回答</b>：zhanlu 改用结构化事件输出，会话历史回放、<code>background_process</code> 日志、<code>$ sleep</code> 等工具过程不再混入回执。因此多数「任务」「续」回执是<b>短文本直发、0 提交</b>，只有确实很长的最终回答才生成在线链接。</li>
+<li>长回答、视频产物<b>按次发布</b>到 GitHub Pages；<b>帮助文档复用固定在线链接、会话表复用上次快照</b>，日常发「帮助」「会话」<b>不产生提交</b>。微信里以图文卡片给出在线 URL，点开即看、无需下载；发布失败自动退回文件消息。</li>
 <li>在线链接形如 <code>https://smallmonkeyas.github.io/cloud-dist-resource/zhanlu/&lt;release_id&gt;/receipt.html</code>；帮助文档固定为 <code>.../zhanlu/static/help.html</code>。GitHub 仓库首页默认显示 <code>main</code> 分支（只有说明文件），回执实际在 <code>gh-pages</code> 分支；站点根会 404（刻意不放索引页），请用卡片里的具体 URL 打开。</li>
 <li><b>发布策略分级</b>：<code>commander_config.json</code> 的 <code>publish_policy</code> 可按类型设 <code>help: static</code>（固定链接）、<code>sessions: on_demand</code>（复用快照）、<code>receipt/artifact: card</code>、<code>status: file</code>；<code>publish_mode: "file"</code> 是总闸，一键让全部内容退回文件消息。指令集更新后发「刷新帮助」，会话明细要最新时发「刷新会话表」，各产生 1 次提交。</li>
 <li>会话表含工作区路径 / 会话标题 / 成本，坚持用<b>随机 release 目录</b>而非固定路径，避免失去防枚举保护；URL 缓存在本地 <code>.commander_static_urls.json</code>（不入库），链接失效时发对应刷新指令重建。</li>
