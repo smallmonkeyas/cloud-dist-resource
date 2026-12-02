@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 会话明细 · 工作区视图</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;background:#f6f7f9;color:#1f2329;margin:16px}
+h1{font-size:18px;margin:0 0 6px}h2{font-size:15px;margin:22px 0 10px}
+p.tip{font-size:13px;color:#646a73;margin:0 0 14px;line-height:1.7}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.card{background:#fff;border:1px solid #e5e6eb;border-radius:8px;padding:10px 14px;min-width:110px}
+.card b{display:block;font-size:20px;color:#2f54eb}.card span{font-size:12px;color:#646a73}
+.scroll{overflow-x:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);border-radius:6px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:12px}
+th,td{border:1px solid #e5e6eb;padding:6px 8px;text-align:left;vertical-align:top;white-space:nowrap}
+th{background:#f2f3f5;font-weight:600}tr:nth-child(even){background:#fafbfc}
+td.dir{max-width:260px;white-space:normal;word-break:break-all;color:#495057;font-size:11px}
+td.ws{color:#0b7285;font-weight:600}
+code{background:#eef2ff;color:#3b5bdb;padding:2px 6px;border-radius:4px;font-size:12px}
+code.sid{background:#f1f3f5;color:#495057;font-size:10px;word-break:break-all;white-space:normal}
+</style></head><body>
+<h1>Zhanlu 会话明细（工作区视图）</h1>
+<p class="tip">生成时间：2026-12-02 21:48:42<br>在企业微信群发「续 &lt;稳定标识&gt; &lt;描述&gt;」即可精确续跑；短码与完整会话 ID 均可使用。<br>工作区 = project 表的项目名（按 project_id 或工作目录最长前缀匹配）；目录列为会话实际工作目录。</p>
+<div class="cards"><div class="card"><b>321</b><span>累计会话</span></div><div class="card"><b>21</b><span>工作区数</span></div><div class="card"><b>20</b><span>本次列出</span></div><div class="card"><b>996.37</b><span>近 20 条累计成本</span></div></div>
+<h2>工作区分布（全部会话）</h2>
+<div class="scroll"><table><thead><tr><th>工作区 / 项目</th><th>会话数</th></tr></thead><tbody><tr><td>ctp</td><td>83</td></tr>
+<tr><td>elink_web_sdk</td><td>58</td></tr>
+<tr><td>cloud_forge</td><td>56</td></tr>
+<tr><td>elinkmcp</td><td>36</td></tr>
+<tr><td>agent_workspace_agent</td><td>18</td></tr>
+<tr><td>explorable-software</td><td>12</td></tr>
+<tr><td>ctp_agent_tool_executors</td><td>11</td></tr>
+<tr><td>2026-12-01-19-04-31</td><td>10</td></tr>
+<tr><td>temp_20261130_01</td><td>8</td></tr>
+<tr><td>ontology</td><td>7</td></tr>
+<tr><td>browser-cdp-poc-native</td><td>5</td></tr>
+<tr><td>Admin</td><td>3</td></tr>
+<tr><td>Temp</td><td>3</td></tr>
+<tr><td>2026-10-27-13-48-13</td><td>2</td></tr>
+<tr><td>ontology_agentbay_rea</td><td>2</td></tr></tbody></table></div>
+<h2>最近 20 个会话明细</h2>
+<div class="scroll"><table><thead><tr><th>#</th><th>稳定标识</th><th>标题</th><th>工作区</th><th>工作目录</th><th>Agent</th><th>模型</th><th>消息数</th><th>待办 进行/待处理</th><th>成本</th><th>Tokens(in+out)</th><th>创建</th><th>更新</th><th>完整会话 ID</th></tr></thead><tbody><tr><td>1</td><td><code>SC2FAA5</code></td><td>截图内容分析结论</td><td class="ws">2026-12-01-19-04-31</td><td class="dir">C:\Users\Admin\WorkBuddy\2026-12-01-19-04-31</td><td>executor</td><td>moma/glm-5.3-flash</td><td>2</td><td>0 / 0</td><td>0.01</td><td>6,889</td><td>12-02 21:37</td><td>12-02 21:37</td><td><code class="sid">ses_dc9067fceffeEC5GGo8v03pQw0</code></td></tr>
+<tr><td>2</td><td><code>SB16BC5</code></td><td>回复测试</td><td class="ws">2026-12-01-19-04-31</td><td class="dir">C:\Users\Admin\WorkBuddy\2026-12-01-19-04-31</td><td>executor</td><td>moma/glm-5.3-flash</td><td>2</td><td>0 / 0</td><td>0.01</td><td>17,197</td><td>12-02 21:35</td><td>12-02 21:35</td><td><code class="sid">ses_dc90896e6ffeKJPv2cWXCcFPrt</code></td></tr>
+<tr><td>3</td><td><code>SB18580</code></td><td>企微HTML视频推送验证</td><td class="ws">2026-12-01-19-04-31</td><td class="dir">C:\Users\Admin\WorkBuddy\2026-12-01-19-04-31</td><td>executor</td><td>moma/glm-5.3-flash</td><td>2</td><td>0 / 0</td><td>0.01</td><td>6,464</td><td>12-02 21:34</td><td>12-02 21:35</td><td><code class="sid">ses_dc908f314ffeo6c1o3TSnkrG3N</code></td></tr>
+<tr><td>4</td><td><code>SDE3377</code></td><td>wecom-bridge图片发送验证</td><td class="ws">2026-12-01-19-04-31</td><td class="dir">C:\Users\Admin\WorkBuddy\2026-12-01-19-04-31</td><td>executor</td><td>moma/glm-5.3-flash</td><td>2</td><td>0 / 0</td><td>0.0</td><td>5,686</td><td>12-02 21:33</td><td>12-02 21:33</td><td><code class="sid">ses_dc90a0826ffeVT3Fkwh9X206g2</code></td></tr>
+<tr><td>5</td><td><code>S581AD3</code></td><td>wecom-bridge图片发送验证</td><td class="ws">2026-12-01-19-04-31</td><td class="dir">C:\Users\Admin\WorkBuddy\2026-12-01-19-04-31</td><td>executor</td><td>moma/glm-5.3-flash</td><td>2</td><td>0 / 0</td><td>0.01</td><td>5,652</td><td>12-02 21:33</td><td>12-02 21:33</td><td><code class="sid">ses_dc90a7369ffew4Kihx05HsOFGE</code></td></tr>
+<tr><td>6</td><td><code>S55D667</code></td><td>Tool Executor 项目交接</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>code</td><td>moma/kimi-k3.1-pro</td><td>649</td><td>0 / 0</td><td>533.05</td><td>10,849,840</td><td>12-01 13:42</td><td>12-02 21:17</td><td><code class="sid">ses_dcfdf6cceffeCquATnz1u05uPw</code></td></tr>
+<tr><td>7</td><td><code>SE3211A</code></td><td>检查正式树最终构建错误 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>10</td><td>0 / 0</td><td>3.35</td><td>97,095</td><td>12-02 19:47</td><td>12-02 19:49</td><td><code class="sid">ses_dc96b420cffedAH0sMaRWhX3IH</code></td></tr>
+<tr><td>8</td><td><code>S0788B7</code></td><td>迁移 PoC 执行器错误码 (@general subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>general</td><td>moma/kimi-k3.1-pro</td><td>13</td><td>0 / 0</td><td>4.45</td><td>102,330</td><td>12-02 19:26</td><td>12-02 19:32</td><td><code class="sid">ses_dc97edd1dffelpMo23SGQTFxab</code></td></tr>
+<tr><td>9</td><td><code>SAAB89F</code></td><td>迁移 PoC 模块根错误码 (@general subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>general</td><td>moma/kimi-k3.1-pro</td><td>14</td><td>0 / 0</td><td>3.9</td><td>85,505</td><td>12-02 19:25</td><td>12-02 19:30</td><td><code class="sid">ses_dc97eebe9ffeQCz29hI76QDKMR</code></td></tr>
+<tr><td>10</td><td><code>SDA1011</code></td><td>迁移 PoC 测试错误码 (@general subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>general</td><td>moma/kimi-k3.1-pro</td><td>16</td><td>0 / 0</td><td>3.07</td><td>56,793</td><td>12-02 19:26</td><td>12-02 19:30</td><td><code class="sid">ses_dc97ec164ffep5Munqb7s18GAW</code></td></tr>
+<tr><td>11</td><td><code>SE449CE</code></td><td>迁移 PoC 用户侧错误码 (@general subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>general</td><td>moma/kimi-k3.1-pro</td><td>10</td><td>0 / 0</td><td>2.45</td><td>60,251</td><td>12-02 19:26</td><td>12-02 19:29</td><td><code class="sid">ses_dc97ecfffffe4cmNQ9xPbAQN6R</code></td></tr>
+<tr><td>12</td><td><code>SF232CC</code></td><td>Tool Executor 项目梳理</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>code</td><td>moma/kimi-k3.1-pro</td><td>255</td><td>0 / 0</td><td>262.41</td><td>7,598,835</td><td>11-30 10:13</td><td>12-02 16:20</td><td><code class="sid">ses_dd5c57328ffeqpLLiSkjtXdZND</code></td></tr>
+<tr><td>13</td><td><code>S0B6BDB</code></td><td>核查 Spice 旧错误码 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>12</td><td>0 / 0</td><td>7.98</td><td>220,402</td><td>12-02 15:29</td><td>12-02 15:35</td><td><code class="sid">ses_dca57158effeLxQ9WdeQLCRZZZ</code></td></tr>
+<tr><td>14</td><td><code>S052808</code></td><td>核查 SDK 错误码标准 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>19</td><td>0 / 0</td><td>2.66</td><td>55,342</td><td>12-02 15:29</td><td>12-02 15:34</td><td><code class="sid">ses_dca5724d0ffeAF9QvTcW3GoD6k</code></td></tr>
+<tr><td>15</td><td><code>S173A83</code></td><td>调研模块错误处理惯例 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>11</td><td>0 / 0</td><td>3.54</td><td>88,006</td><td>12-02 14:46</td><td>12-02 14:51</td><td><code class="sid">ses_dca7eb727ffem3PHTbMIN5xGzj</code></td></tr>
+<tr><td>16</td><td><code>S9C76E3</code></td><td>复核能力代码项目风格 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>16</td><td>0 / 0</td><td>5.44</td><td>105,596</td><td>12-02 12:43</td><td>12-02 12:54</td><td><code class="sid">ses_dcaef77bcffeJhIScZbevvm0pa</code></td></tr>
+<tr><td>17</td><td><code>S50EC97</code></td><td>了解当前项目情况</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>reviewer</td><td>moma/kimi-k3.1-pro</td><td>195</td><td>0 / 0</td><td>152.13</td><td>3,800,119</td><td>12-01 15:45</td><td>12-02 12:36</td><td><code class="sid">ses_dcf6f41c1ffe51NfpW8rf1UwrS</code></td></tr>
+<tr><td>18</td><td><code>SD0A5BB</code></td><td>只读复核修复正确性</td><td class="ws">ctp_agent_tool_executors</td><td class="dir">D:\prj\item\lingji\ctp\ctp\ctp_server\ctp_agent</td><td>reviewer</td><td>moma/glm-5.3-flash</td><td>12</td><td>0 / 0</td><td>0.11</td><td>60,240</td><td>12-02 10:30</td><td>12-02 10:36</td><td><code class="sid">ses_dcb693e96ffetj08xvLl9zovx2</code></td></tr>
+<tr><td>19</td><td><code>S9E8BBF</code></td><td>能力目录与准入审查</td><td class="ws">ctp_agent_tool_executors</td><td class="dir">D:\prj\item\lingji\ctp\ctp\ctp_server\ctp_agent</td><td>reviewer</td><td>moma/glm-5.3-flash</td><td>16</td><td>0 / 0</td><td>0.18</td><td>75,339</td><td>12-02 10:13</td><td>12-02 10:19</td><td><code class="sid">ses_dcb78df41ffepNn2ld00NZG2ml</code></td></tr>
+<tr><td>20</td><td><code>S2F5A3C</code></td><td>对照模块通用写法 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>executor</td><td>moma/glm-5.3-flash</td><td>73</td><td>0 / 0</td><td>11.61</td><td>2,253,397</td><td>12-01 15:41</td><td>12-02 08:34</td><td><code class="sid">ses_dcf73048bffelC5H7XMo6cnX9E</code></td></tr></tbody></table></div>
+</body></html>
