@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 会话明细 · 工作区视图</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;background:#f6f7f9;color:#1f2329;margin:16px}
+h1{font-size:18px;margin:0 0 6px}h2{font-size:15px;margin:22px 0 10px}
+p.tip{font-size:13px;color:#646a73;margin:0 0 14px;line-height:1.7}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.card{background:#fff;border:1px solid #e5e6eb;border-radius:8px;padding:10px 14px;min-width:110px}
+.card b{display:block;font-size:20px;color:#2f54eb}.card span{font-size:12px;color:#646a73}
+.scroll{overflow-x:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);border-radius:6px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:12px}
+th,td{border:1px solid #e5e6eb;padding:6px 8px;text-align:left;vertical-align:top;white-space:nowrap}
+th{background:#f2f3f5;font-weight:600}tr:nth-child(even){background:#fafbfc}
+td.dir{max-width:260px;white-space:normal;word-break:break-all;color:#495057;font-size:11px}
+td.ws{color:#0b7285;font-weight:600}
+code{background:#eef2ff;color:#3b5bdb;padding:2px 6px;border-radius:4px;font-size:12px}
+code.sid{background:#f1f3f5;color:#495057;font-size:10px;word-break:break-all;white-space:normal}
+</style></head><body>
+<h1>Zhanlu 会话明细（工作区视图）</h1>
+<p class="tip">生成时间：2026-12-08 22:53:25<br>在企业微信群发「续 &lt;稳定标识&gt; &lt;描述&gt;」即可精确续跑；短码与完整会话 ID 均可使用。<br>工作区 = project 表的项目名（按 project_id 或工作目录最长前缀匹配）；目录列为会话实际工作目录。</p>
+<div class="cards"><div class="card"><b>89</b><span>累计会话</span></div><div class="card"><b>17</b><span>工作区数</span></div><div class="card"><b>20</b><span>本次列出</span></div><div class="card"><b>2838.88</b><span>近 20 条累计成本</span></div></div>
+<h2>工作区分布（全部会话）</h2>
+<div class="scroll"><table><thead><tr><th>工作区 / 项目</th><th>会话数</th></tr></thead><tbody><tr><td>ctp</td><td>33</td></tr>
+<tr><td>2026-12-01-19-04-31</td><td>15</td></tr>
+<tr><td>elink_web_sdk</td><td>8</td></tr>
+<tr><td>temp_20261130_01</td><td>6</td></tr>
+<tr><td>explorable-software</td><td>5</td></tr>
+<tr><td>elinkmcp</td><td>4</td></tr>
+<tr><td>Admin</td><td>3</td></tr>
+<tr><td>browser-cdp-poc-native</td><td>3</td></tr>
+<tr><td>Temp</td><td>2</td></tr>
+<tr><td>agent_workspace_agent</td><td>2</td></tr>
+<tr><td>ontology_agentbay_rea</td><td>2</td></tr>
+<tr><td>6sts837rg6</td><td>1</td></tr>
+<tr><td>2026-10-27-13-48-13</td><td>1</td></tr>
+<tr><td>cloud_forge</td><td>1</td></tr>
+<tr><td>ny8c7ouv7j</td><td>1</td></tr></tbody></table></div>
+<h2>最近 20 个会话明细</h2>
+<div class="scroll"><table><thead><tr><th>#</th><th>稳定标识</th><th>标题</th><th>工作区</th><th>工作目录</th><th>Agent</th><th>模型</th><th>消息数</th><th>待办 进行/待处理</th><th>成本</th><th>Tokens(in+out)</th><th>创建</th><th>更新</th><th>完整会话 ID</th></tr></thead><tbody><tr><td>1</td><td><code>SBB8596</code></td><td>guest_tool 文档阅读与计划</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>code</td><td>moma/kimi-k3.1-pro</td><td>1174</td><td>0 / 0</td><td>1036.63</td><td>8,697,655</td><td>12-07 17:17</td><td>12-08 19:30</td><td><code class="sid">ses_db034af65ffen9a1Vxn4Xvqqvo</code></td></tr>
+<tr><td>2</td><td><code>S50EC97</code></td><td>了解当前项目情况</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>code</td><td>moma/kimi-k3.1-pro</td><td>553</td><td>0 / 0</td><td>457.31</td><td>8,652,375</td><td>12-01 15:45</td><td>12-08 18:50</td><td><code class="sid">ses_dcf6f41c1ffe51NfpW8rf1UwrS</code></td></tr>
+<tr><td>3</td><td><code>S0E1950</code></td><td>审核最近 Guest Tool 提交 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>19</td><td>0 / 0</td><td>12.09</td><td>261,157</td><td>12-08 17:51</td><td>12-08 18:07</td><td><code class="sid">ses_daaef2219ffeLLd07U8GRu9yPO</code></td></tr>
+<tr><td>4</td><td><code>S55CAF7</code></td><td>审核 AI 架构总结文档 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>12</td><td>0 / 0</td><td>7.39</td><td>180,422</td><td>12-08 17:51</td><td>12-08 18:02</td><td><code class="sid">ses_daaef352effe0bwaiLU81AEejH</code></td></tr>
+<tr><td>5</td><td><code>SABDBAB</code></td><td>复核培训文档与最近提交 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>16</td><td>0 / 0</td><td>10.86</td><td>293,281</td><td>12-08 17:38</td><td>12-08 17:38</td><td><code class="sid">ses_daafb441affend27MIFmJSZYgj</code></td></tr>
+<tr><td>6</td><td><code>S55D667</code></td><td>Tool Executor 项目交接</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>code</td><td>moma/kimi-k3.1-pro</td><td>1133</td><td>0 / 0</td><td>1068.34</td><td>21,617,220</td><td>12-01 13:42</td><td>12-08 17:31</td><td><code class="sid">ses_dcfdf6cceffeCquATnz1u05uPw</code></td></tr>
+<tr><td>7</td><td><code>SCA2DD1</code></td><td>提取最终 Debug 构建结论 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>15</td><td>0 / 0</td><td>4.35</td><td>107,510</td><td>12-08 17:16</td><td>12-08 17:21</td><td><code class="sid">ses_dab0f0492ffewieOm4SH0NFhJC</code></td></tr>
+<tr><td>8</td><td><code>SD712C5</code></td><td>审查最近十二次提交 (@general subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>general</td><td>moma/kimi-k3.1-pro</td><td>11</td><td>0 / 0</td><td>4.82</td><td>135,198</td><td>12-08 16:25</td><td>12-08 16:25</td><td><code class="sid">ses_dab3e109cffetmTaHhnbmCPTgo</code></td></tr>
+<tr><td>9</td><td><code>SE1FE8D</code></td><td>核对培训总结事实 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>18</td><td>0 / 0</td><td>12.89</td><td>354,022</td><td>12-08 16:25</td><td>12-08 16:25</td><td><code class="sid">ses_dab3e291cffendl6dsQatXqUdJ</code></td></tr>
+<tr><td>10</td><td><code>S217673</code></td><td>分析最终新增行治理结果 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>8</td><td>0 / 0</td><td>3.15</td><td>82,175</td><td>12-08 16:16</td><td>12-08 16:20</td><td><code class="sid">ses_dab463528ffecnjYruDuJXT58U</code></td></tr>
+<tr><td>11</td><td><code>SDD6783</code></td><td>核对完整 Debug 构建结果 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>8</td><td>0 / 0</td><td>1.99</td><td>56,782</td><td>12-08 15:59</td><td>12-08 16:01</td><td><code class="sid">ses_dab55ff11ffeNH2br4b0AcxY5G</code></td></tr>
+<tr><td>12</td><td><code>SD670A6</code></td><td>实现用户会话 Tool Processor 与 Handler (@spec-d</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>spec-dev</td><td>moma/kimi-k3.1-pro</td><td>138</td><td>0 / 0</td><td>66.28</td><td>790,430</td><td>12-08 14:10</td><td>12-08 15:19</td><td><code class="sid">ses_dabb93ce1ffeG2US4PnUwDXzY7</code></td></tr>
+<tr><td>13</td><td><code>S4D30F6</code></td><td>实现 File 执行器全链路 (@spec-dev subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>spec-dev</td><td>moma/kimi-k3.1-pro</td><td>41</td><td>0 / 0</td><td>21.5</td><td>422,319</td><td>12-08 14:09</td><td>12-08 14:35</td><td><code class="sid">ses_dabbad2a3ffelKKQ2K0qtp0HdV</code></td></tr>
+<tr><td>14</td><td><code>S1C498B</code></td><td>实现用户会话委托 Delegate (@spec-dev subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>spec-dev</td><td>moma/kimi-k3.1-pro</td><td>47</td><td>0 / 0</td><td>22.01</td><td>286,681</td><td>12-08 13:36</td><td>12-08 14:02</td><td><code class="sid">ses_dabd8470effeNaOrp2M6Yl0HJY</code></td></tr>
+<tr><td>15</td><td><code>SBD093D</code></td><td>实现公共能力与工具集发布 (@spec-dev subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>spec-dev</td><td>moma/kimi-k3.1-pro</td><td>76</td><td>0 / 0</td><td>28.9</td><td>412,148</td><td>12-08 13:36</td><td>12-08 13:59</td><td><code class="sid">ses_dabd90292ffehZLua7sLBDkEFH</code></td></tr>
+<tr><td>16</td><td><code>S044428</code></td><td>实现安全路径系统抽象 (@spec-dev subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>spec-dev</td><td>moma/kimi-k3.1-pro</td><td>70</td><td>0 / 0</td><td>24.52</td><td>341,099</td><td>12-08 13:19</td><td>12-08 13:56</td><td><code class="sid">ses_dabe89b69ffeo1NOw9iDMuhbYW</code></td></tr>
+<tr><td>17</td><td><code>SA76ADE</code></td><td>实现 Process 执行器与输出分页 (@spec-dev subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>spec-dev</td><td>moma/kimi-k3.1-pro</td><td>71</td><td>0 / 0</td><td>27.1</td><td>261,733</td><td>12-08 13:44</td><td>12-08 13:44</td><td><code class="sid">ses_dabd19104ffeavm6lSD8hMFgM5</code></td></tr>
+<tr><td>18</td><td><code>SCA016D</code></td><td>实现受控进程系统抽象 (@spec-dev subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>spec-dev</td><td>moma/kimi-k3.1-pro</td><td>44</td><td>0 / 0</td><td>11.98</td><td>145,039</td><td>12-08 13:19</td><td>12-08 13:19</td><td><code class="sid">ses_dabe839bbffej5y3IjCAHBgK40</code></td></tr>
+<tr><td>19</td><td><code>SB70B84</code></td><td>精简 2b 至千行内 (@spec-dev subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>spec-dev</td><td>moma/kimi-k3.1-pro</td><td>12</td><td>0 / 0</td><td>4.2</td><td>113,393</td><td>12-08 13:14</td><td>12-08 13:14</td><td><code class="sid">ses_dabed4729ffee2XownRJeSLO1w</code></td></tr>
+<tr><td>20</td><td><code>SC51E9A</code></td><td>调研用户会话委托与审计 (@explore subagent)</td><td class="ws">ctp</td><td class="dir">D:\prj\item\lingji\ctp\ctp</td><td>explore</td><td>moma/kimi-k3.1-pro</td><td>16</td><td>0 / 0</td><td>12.57</td><td>313,691</td><td>12-08 12:33</td><td>12-08 12:46</td><td><code class="sid">ses_dac12b1f8ffeNu88KGHYoJKgZk</code></td></tr></tbody></table></div>
+</body></html>
