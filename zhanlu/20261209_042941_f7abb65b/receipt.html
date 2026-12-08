@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【群指令回执】续 SBB8596 我说的是工作分支那些未推上库的你今天改动</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>【群指令回执】续 SBB8596 我说的是工作分支那些未推上库的你今天改动</h1><div class="meta">生成时间：2026-12-09 04:29:41 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"（会话: guest_tool 文档阅读与计划）\n理解了：您指的是 `feature/guest-tool-executor` 工作分支上 14 个未推上库的本地提交，需要重新安排批次结构并整体再审。先记录当前树哈希作为“代码零变化”的基线，再规划批次。树哈希基线 `ff515fdd` 已记录。批次分析结论：\n\n- 现有 14 批中，feat 批次（1–11）自底向上、主题内聚、每个 ≤1k 且已经过两轮审核+全量测试，保持不动。\n- **唯一不符合您既定偏好的是两个修复性提交**（`4be3d83` 仅 12 行的碎片 fix + `829e90a` 审核整改）——按您此前的明确要求，修复性改动不应单独成批。\n- 采用**最小稳定重排**：把相邻的两个 fix 合并为一个“审核整改”批次（14→13 批），不做跨批次内容拆分（那需要 6 次交互式 rebase，违反短工期与稳定性）。\n- 合并后验证树哈希不变——**代码零变化即可证明无需重跑全部构建测试**。\n\n执行非交互 fixup。fixup 生效（12 行碎片已并入），但保留的 message 是被并入方的旧标题。先验证树哈希不变，再修正提交说明为整合版。树哈希与基线一致——**代码零变化**确认。修正合并批次的提交说明为整合版。`--amend` 作用到了顶层 docs 提交上（误改了它的说明），而 fix 批说明未变。改用确定性方案：写好两份 message 文件，soft reset 两批后按原顺序重新提交，保证内容零变化、说明各归其位。两批已按正确说明重建。验证最终树哈希与基线一致。树哈希 `ff515fdd` 与基线完全一致——**代码零变化**，已验证的测试与构建结论对最终 HEAD 依然有效。最后做一遍提交说明规范核查。两个最早批次说明格式与后续批次不一致，查看原文。两批最早提交关联的是 `#CMSSPD20210010-47`（Agent 侧执行层骨架搭建）——这与内容归属一致：Scheduler 骨架与 V4.2 协议重构属于骨架任务，能力/执行器/委托/审计/整改属于 #63 工具集任务。这是正确的按内容关联，不是缺陷。核查通过。\n\n## 批次重排与审核结果\n\n### 重排原则（短工期 + 稳定性优先）\n\n- feat 批次（1–11）已自底向上、主题内聚、每个 ≤1k 且经过两轮审核与全量针对性测试——**保持不动**，不做跨批次内容拆分（拆散 fix 需 6 次交互式 rebase，风险大于收益）。\n- 唯一不符合既定规范的是**两个修复性碎片提交**（`4be3d83` 12 行 + `829e90a` 323 行）——按您此前“修复性改动不单独提交”的要求，合并为一个整改批次，14 → 13 批。\n- 重排后验证**最终树哈希与重排前完全一致**（`ff515fdd`）——代码内容零变化，已验证的测试与构建结论对当前 HEAD 依然全部有效，无需重跑。\n\n### 最终 13 个批次（Agent `feature/guest-tool-executor`，HEAD=`e0d1d81`）\n\n| # | 批次 | 行数 | 任务 |\n|---|---|---:|---|\n| 1 | feat: Guest Tool单线程调度与执行生命周期管理 | 997 | #47 |\n| 2 | feat: Guest Tool V4.2协议与主控调度接入 | 980 | #47 |\n| 3 | feat: Agent公共能力管理与工具集发布 | 355 | #63 |\n| 4 | feat: 新增受控工作区文件读写系统抽象 | 999 | #63 |\n| 5 | feat: 新增受控进程树与双路输出系统抽象 | 792 | #63 |\n| 6 | feat: 新增Guest Tool用户会话委托器 | 748 | #63 |\n| 7 | feat: Guest Tool File执行器全链路 | 899 | #63 |\n| 8 | feat: Guest Tool Process受控执行与输出分页 | 786 | #63 |\n| 9 | feat: 实现Guest Tool用户会话执行链路 | 995 | #63 |\n| 10 | feat: 接通Guest Tool用户委托主控链路 | 258 | #63 |\n| 11 | feat: 新增Guest Tool审计事件适配 | 244 | #63 |\n| 12 | fix: 审核整改Guest Tool会话、调度与停止证明 | 335 | #63 |\n| 13 | docs: 更新Guest Tool公共能力架构图 | 53 | #63 |\n\n- 每批 **≤1000 行**，合计 8441 行。\n- 第 12 批整合了两轮修复的全部描述（输出分页参数强制校验、`target_session` 对象化、cwd 边界、待处理取消、SHA-256 指纹、32 MiB 硬预算、迟到停止证明、WorkerLoop 空队列防护、全路径 include、恒真自校验清理、文档契约同步）。\n\n### 再次审核结论\n\n- **代码规范**：两轮审核（主线规范矩阵 + 湛卢 CLI 只读旁路）已覆盖平台宏收敛、include 风格、CMake 接入、系统抽象层纯净性；本轮树哈希不变，结论继续有效。\n- **提交说明规范**：13 批全部含 `Code Source From`、`[V4.0.0]` 类型标签、单一任务关联（批 1–2 关联 #47 骨架任务，批 3–13 关联 #63 工具集任务，按内容归属正确）。\n- **质量与复杂度**：无新增复杂度——本批重排仅调整提交边界，未改任何代码。\n\n### 状态\n\n- Agent ahead 13、behind 0；common `bcb8faf`（40 行）不变。\n- 工作区仅剩约定不上库的 4 个 untracked 文件（zip ×2、V2.9 文档 ×2）。\n- 未推送任何分支；上库操作待您明确指令后按单提交推送执行。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
