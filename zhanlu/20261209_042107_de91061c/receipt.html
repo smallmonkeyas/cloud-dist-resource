@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【群指令回执】续 SBB8596 未提交代码的代码，重新合理安排提交批次，</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>【群指令回执】续 SBB8596 未提交代码的代码，重新合理安排提交批次，</h1><div class="meta">生成时间：2026-12-09 04:21:07 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"（会话: guest_tool 文档阅读与计划）\n当前未提交的 tracked 改动只有一张架构图的两种格式（SVG 源 + PNG 导出，同一逻辑单元）。先审核内容与有效性，再按单一批次提交。审核通过：新版 SVG 是渲染管线规范产物（含图题、图例、`mermaid-sha256` 一致性标记），内容与设计文档第 238/257 行引用及代码实现（`Reset/WriteCategory/ReadCapabilities`、`Section=cap` 三分类）完全一致；XML 有效、PNG 头有效。这是同一逻辑单元（一张图两种格式），单批次提交，远小于 1k 行。提交 `12cbf6b` 完成（53 行 + 二进制）。最终复核仓库状态与全部提交行数。未提交改动已全部整理入库。结果如下：\n\n## 未提交内容审核\n\n工作区 tracked 改动只有一项逻辑单元：**图 01a 架构图更新（SVG 源 + PNG 导出）**。逐项审核结论：\n\n- **有效性**：SVG XML 解析通过（`viewBox 0 0 1440 655`，31 个文本节点）；PNG 文件头有效，301 KB。\n- **规范性**：新版为渲染管线统一产物——带图题“图 01a　公共能力管理与 SDP 接入逻辑架构”、副标题、三色图例（现有复用/新增/现有增强）及 `mermaid-sha256` 一致性标记，图与文档 Mermaid 源可机器校验，优于旧版手写 SVG。\n- **与代码一致**：图中 `CCtpCapabilityManager · main_service/common · Reset/WriteCategory/ReadCapabilities`、`ConfigManager · Section=cap` 三分类（tool/media/peripheral）、WebRTC SDP 直调 `ReadCapabilities`，均与当前实现和设计文档第 238/257 行引用一致。\n- **无复杂度引入**：纯图片资源，不涉及任何代码路径。\n\n## 批次安排与提交\n\n| 批次 | 提交 | 内容 | 行数 |\n|---|---|---|---|\n| 1 | `12cbf6b` | 图 01a 重绘为 1440×655 渲染管线产物（含图例与一致性标记），同步导出 PNG | 53 行 + 二进制 |\n\n只产生一个批次，因为它本来就是同一张图的两种格式，拆开反而不符合提交原子性。\n\n## 最终状态\n\n- `feature/guest-tool-executor`：HEAD=`12cbf6b`，基于 `030840dc`，ahead 14、behind 0。\n- 全部 14 个提交逐个 `numstat` 复核：**每个均 ≤1000 行**，合计 8441 行。\n- 提交说明均含 `Code Source From` / `AI Co-author: Zhanlu` / 任务关联 `Add #CMSSPD20210010-63`。\n- 工作区剩余 4 个 untracked 文件（`ctp_agent_docs_V4.2.zip`、`docs.zip`、`docs/archive/Guest_Tool_Executor_V2.9.md`、`docs/design/Guest_Tool_Executor_V2.9.md`）按此前约定继续不上库，如需上库请明确指示。\n- 未推送任何分支；构建产物为 `829e90a`+架构图（无代码改动，无需重建）。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
