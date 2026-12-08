@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【群指令回执】续 SBB8596 总结当前会话你干了哪些工作，最好按照时间</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>【群指令回执】续 SBB8596 总结当前会话你干了哪些工作，最好按照时间</h1><div class="meta">生成时间：2026-12-08 22:57:46 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"（会话: guest_tool 文档阅读与计划）\n以下是本次会话的工作时间线清单（均按 2026-12-08 当日实际进展整理）：\n\n## 一、上午～中午：基线对齐与提交整理\n\n- 接手 Guest Tool Executor V4.2 实现，核对 Agent 工作分支 `feature/guest-tool-executor` 状态。\n- 将 Agent 分支 rebase 到最新 `origin/dev_cutt_4.0.0=030840dc`，形成 12 个本地提交、behind=0。\n- 清理早期调试遗留的 HOSTNAME/PING 受控子进程。\n- common 分支保留 `bcb8faf`（V4.2 固定头，40 行），确认与主分支同步。\n\n## 二、下午：代码批次实现与测试（此前多轮完成的部分）\n\n- 依次落位并测试：Scheduler 内聚任务管理、V4.2 Parser、`CCtpCapabilityManager` 公共能力、受控文件/进程系统抽象、`CToolSessionDelegate`、File/Process 执行器、user_session 处理链路、审计适配。\n- 全部提交按 `numstat` 控制在每次 ≤1000 行。\n\n## 三、17:00–18:00：构建问题排查与解决\n\n- **17:10 前后**：Debug 的 `ctp-monitor-svc.exe`、`ctp-update-svc.exe` 生成。\n- **17:15 前后**：`ctp-main-svc.exe` Debug 生成。\n- **17:28 前后**：`ctp-usr-svc.exe` Debug 链接失败（`LNK1319`，44 个不匹配项），定位为该目标单独启用 ASan 而依赖未启用导致的 `annotate_string/vector` 注解不匹配。\n- **17:30 前后**：通过 `CMAKE_VS_VERSION_BUILD=0` 绕过既有单目标 ASan（未改 `ctp_build` 源码），`ctp-usr-svc.exe` Debug 构建成功。\n- **17:40 前后**：Release 构建缺 `CtpLogUtils.lib`，先在同一输出目录构建 common Release 公共库。\n- **18:00 前后**：Release 也因同一 ASan 问题缺 `usr-svc`，用相同方式重新配置后全量 Release 构建完成。\n\n## 四、18:20–19:00：响应用户\"各仓库对齐最新代码\"指令\n\n- 对工作区全部仓库执行 `fetch` 并按各自上游计算差异：\n  - Agent ahead 12 / behind 0；common ahead 1 / behind 0（均为本地工作提交，无需合并）。\n  - `ctp_sdk`、`ctp_sdk_core`、`ctp_sdk_device`、`ctp_auto_test`：已一致。\n  - `ctp_build`：快进 10 个提交（含最新架构培训文档）。\n  - `ctp_thirdparty`：快进 3 个提交（仅 URL 元数据与 gitignore，无二进制库变更，无需重建）。\n  - `ctp_agent_tool_executors`：独立参考树，与主分支双向分叉且无同名上游，**保持不动**，避免重写参考实现。\n- 发现两张 `01a_capability_arch.svg/.png` 架构图存在本地更新（修改时间早于当日任务开始），判断为用户侧文档更新，**保留为未提交状态，不混入代码提交**。\n\n## 五、18:40–19:05：文档审核与提交审核\n\n- 派发的联合审核任务长时间未返回，主动中断并拆成两个只读小任务；其中文档部分改为直接读取两份指定文档核对。\n- **AI 架构总结文档**审核结论（有证据的修正项）：\n  - `ctp_third_party` → `ctp_thirdparty`\n  - `D test/G test` → `debug_tests` / `gtest_tests`\n  - `modbus` → `ModuleBus`（避免与工业 Modbus 混淆）\n  - `conical` 为明显误识别，应删去或按语义改为 canonical / `Ctp::ErrCode`\n  - CPack 不是\"自研私有格式\"，只是项目用其及自有扩展流程管理三方包\n  - \"Windows 同一进程只能有一个 DXGI 实例\"不是操作系统限制；项目共享采集上下文是为了避免重复资源\n  - \"每秒 4G\"等性能数字应标记为待实测\n- **最近提交审核**发现 5 类真实代码问题，进入整改。\n\n## 六、19:05–19:18：审核问题整改与测试\n\n逐项修复并配套测试：\n\n1. `CToolSessionDelegate` 发送完整 `target_session` 对象（context_id/uid/session_type/valid/active），与 user_session 解析契约一致。\n2. `CProcessExecutor` 对 `user_process` 允许用户侧按真实工作区解析相对 `cwd`，`service_process` 仍限制在许可程序根目录。\n3. Scheduler 支持\"控制优先调度\"下撤销尚未建账的执行请求（新增阻塞执行器竞态测试）。\n4. 引入 SHA-256 原始请求指纹识别异参冲突。\n5. 补齐硬预算：每连接 1024 条、全局 4096 条、全局 32 MiB；超预算仅回收完整负载、保留终态摘要与去重指纹（新增回收回放测试）。\n6. 用户 Process Handler 改用 `shared_ptr` 持有受控对象并返回 `confirmStop` 回调；`CToolProcess` 轮询后补发 `UNKNOWN` 的 `Completed(stopped=true)`，Delegate 转换为 StopConfirmed（新增不依赖真实进程失败的迟到证明测试）。\n7. 每流缓存从 64 KiB 对齐设计文档的 1 MiB，ring 测试改为跨 1 MiB 边界。\n8. 设计文档同步 4 处契约：`output_stream` 字符串化、控制应答与原任务状态分离、待处理请求可直接取消、缓存回收保留摘要。\n9. **19:18**：提交 `3510e3a`（312 行，9 个文件），符合千行限制。\n10. 全部针对性测试通过：Scheduler 全量、ProcessExecutor、Delegate、迟到证明；真实用户 File/Process 完整场景因当前机器无可信活动桌面上下文显示 **SKIP**（未计为通过）。\n\n## 七、19:20–19:30：最终构建与交付核验\n\n- 最终提交 `3510e3a` 后并行执行 Debug / Release 全量增量构建，均正常结束。\n- 八个服务端产物全部生成并核验大小/时间戳：\n  - `Debug/ctp-main-svc.exe`、`ctp-usr-svc.exe`、`ctp-monitor-svc.exe`、`ctp-update-svc.exe`\n  - `Release/` 下同样四个\n- 13 个 Agent 提交逐个数行复核：合计 8377 行，每个均 ≤1000。\n- 各仓库最终状态：Agent ahead 13 / behind 0；common ahead 1；其余全部与上游一致。\n- 测试与受控子进程无残留（`tasklist` 复核）。\n- 更新交接文件 `C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\handoff_guest_tool_executor_20261208.md`。\n\n## 八、22:00 前后：后台任务通知澄清\n\n- 收到早期截断构建日志的后台分析结论（\"日志不足，结果未决\"），明确指出其仅针对旧日志，最终验收依据是后续构建正常结束 + 八个 EXE 实际存在，最终状态为\"构建通过\"。\n- 被取消的联合审核任务不影响交付：拆分审核与直接核对已完成，问题已由 `3510e3a` 修复。\n\n## 关键交付物汇总\n\n| 类别 | 内容 |\n|---|---|\n| Agent 工作分支 | `3510e3a`（13 个提交，基于 030840dc，behind 0） |\n| common 工作分支 | `bcb8faf`（40 行协议提交） |\n| 构建产物 | Debug/Release 各 4 个服务端 EXE，均通过核验 |\n| 文档同步 | 设计文档 4 处契约修正，已随 `3510e3a` 提交 |\n| 审核产出 | AI 总结错误清单 + 5 类真实代码问题及修复 |\n| 保留未提交 | 两张架构图更新（用户侧文档改动）、zip/archive/V2.9 文档（不上库） |\n| 明确未验证边界 | Linux（无 Docker）、VDI/GTK SDK 联调、media/peripheral 写入方、审计后端协议 |\n\n全程未推送任何分支、未修改 MR 分支；Git 写操作均限定在当前任务授权范围内。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
