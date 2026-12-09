@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【群指令回执】续 SBB8596 总结当前会话你干了哪些工作，最好按照时间</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>【群指令回执】续 SBB8596 总结当前会话你干了哪些工作，最好按照时间</h1><div class="meta">生成时间：2026-12-09 23:32:25 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"（会话: guest_tool 文档阅读与计划）\n## 本会话工作时间清单\n\n### 12-08（此前已总结，简要回顾）\n\n- 完成 Guest Tool Executor 15 批代码、全量测试、Win Debug/Release 八产物、各仓库对齐、架构文档审核；后续完成批次重排（14→13 批）与审核整改提交（`829e90a`）。\n\n### 12-09（本日详细清单）\n\n**上午：构建遗留问题与首批旁路审核**\n- 澄清旧日志“结果未决”结论；完成最终 Debug/Release 构建验收。\n- 接到“旁路审核”指令：加载湛卢 sidecar，主线逐项核实 + zl 只读审核，坐实并修复：`WorkerLoop` 空队列 UB、guest_tool 裸名 include 导致 Linux 构建断裂、恒真自校验；amend 入整改提交。\n- 发现**奇安信天擎拦截 CREATE_SUSPENDED 测试进程**（临时副本验证锁定特征），源码未因此削弱，真实进程路径测试改用 nosusp 副本。\n\n**中午：批次重排与全量再审**\n- 按您要求重排批次（14→13，修复合入整改批），以**树哈希零变化**证明代码无改动。\n- 接到“全部批次再审”：导出 14 批 patch，双子任务逐批审 + zl 逐批报告 + 主线核实，坐实并修复 4 项（WorkerLoop 异常保护、停止证明永久轮询有界化、Cleanup 析构顺序 UAF、waitingProof 兜底回收），提交 `307e1d1`。\n- 接到“补注释”：6 个文件补核心注释与 3 条 ASCII 链路图（迟到证明闭环、RunTask 状态机、Cleanup 依赖顺序），提交 `75743d4`。\n\n**下午：主分支丢行查证与规范固化**\n- 您报告主分支编译不过：逐节点实测定位到 **MR !48（jzh 分支 `5dac4b6` 冲突解决丢行、`1aa88df` 带入主分支、`2efb5f2` 由 zjx 补回）**，非我的提交所致。\n- 将“合并与集成防丢检查”写入 `D:\\prj\\item\\AGENTS.md` 第六节（逐模块段比对、三方核对、合并后真实构建、湛卢操作附证据）。\n\n**傍晚：仓库对齐、部署文档与安装包**\n- 回答 `AGENTS.md` 来源（环境自动注入）；全部仓库 fetch 并 rebase 工作分支（Agent/common）到最新主分支。\n- 阅读 `ctp_build/README.md` 与调试指南，产出 `ctp_build/docs/编译与部署流程图.md`；按您收窄要求重写为 Windows 专用版（含 WebRTC/rtc_shim 分支标注）。\n- 本机缺 `rtc_shim`，以 `-DCTP_ENABLE_WEBRTC=OFF`（仅本地配置）完成 Debug/Release 构建验证。\n- 接到“打成安装包”：确认 ZIP（`sdk.zip` 硬编码命名）只是文件归集，**MSI 才是 Guest Agent 正式安装包**；安装 WiX 3.14 到 **`D:\\tools\\wix314`**（GitHub 主域被拦，改经 API+Range 分段下载；C 盘仅 junction），生成 **`CTPAgent-4.0.0.0.msi`（约 32 MB，含 4 服务+驱动+配置）**。\n- 解答双击安装可行性与服务启动设计；给出 2.0 旧版（ElinkTunnel/守护组件）停止、禁用、卸载顺序建议；整理 **`ctp_build/docs/Windows Agent 安装部署与旧版升级.md`**，与流程图互链。\n\n**夜间：15 批未入库提交全面再审（本轮核心）**\n- rebase 到最新主分支 `33d90dd5`（ahead 15/behind 0，HEAD=`62589cc`），核对 GUEST_TOOL CMake 段完好；导出 16 批 patch。\n- 双 explore 子任务逐批审 + zl 旁路（超时无完整报告）+ 主线核查，共坐实 20+ 项真实问题，**全部按最小修复完成**（未提交，约 400 行）：\n  - 生命周期/并发：Delegate↔Executor ABBA 死锁（锁外 Dispatch/Cancel + 共享 DelegateWork）、Shutdown 时 Scheduler 悬垂、断连撤销排队执行、补证并发互斥、输出 EOF 无期限死循环、事件队列输出饥饿、终态入队失败不清账。\n  - 终态语义：UNKNOWN 宽限期后误改 CANCELLED、异常误报 FAILED/已停止（主控 File/Process/用户 Handler 三处）、取消先于执行误报、缓存裁剪重放错误码、UNKNOWN+停止证明的映射释放。\n  - 协议/安全/环境：输出 `lines` 双编码超限、ping/env 跨端契约、审计受理时机、Linux fd 继承清理、Linux 会话 contextId 校验、Windows 按 sessionId 查用户、默认工作区创建、用户 File 错误码映射。\n- 按新增 skills 约束执行 `ctp_ai/cpp-style`、`ctp_ai/sec-review`、`ctp_ai/autotest` 流程与共性约束；静态扫描新增代码 0 平台宏/不安全 API。\n- 测试全部通过：Scheduler（新增断连撤销用例）、Delegate（新增取消语义用例）、Process 全量（nosusp）、File 全量、用户侧迟到证明+补证并发用例、`process_exception_test`、`process_contract_test`；修复测试自身两处断言与时序假设。\n- **构建前自查发现 `PostCompleted` 重复投递**（后台复核任务同样确认），已修复并重跑 Process 回归 PASS。\n\n## 当前未完成事项\n\n1. **修复仍在工作区未提交**：约 400 行整改（您打断了提交确认询问）。按 `ctp_ai/commit` 流程，拟提交信息为 `[V4.0.0] fix: 复核加固Guest Tool委托与执行生命周期`，等您确认后创建本地提交（不推送）。\n2. **最终 Debug/Release 构建**：修复重复投递后已重启构建，但结果尚未确认完成，需要重查退出码与八个 EXE 时间戳。\n3. Linux 侧修复（fd 继承、会话校验）本机无 Docker，未验证编译。\n4. `ctp_build/docs` 两份部署文档为未跟踪新文件，待您审核后决定是否入库。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
