@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 后台任务回执 20261209_084012_1ad935</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 后台任务回执 20261209_084012_1ad935</h1><div class="meta">生成时间：2026-12-09 09:12:03 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"⏱ 后台任务已完成\n任务号: 20261209_084012_1ad935\n原始指令: 我说的是工作分支那些未推上库的几次提交，全部要再审核一遍\n\n逐批导出全部 14 个未上库批次（Agent 13 + common 1）的完整 patch 文件，主线与旁路并行审核。patch 文件导出完成。主线逐批规范矩阵核查与 zl 旁路并行启动。主线扫描发现 9 处 lambda/签名行尾大括号，需要对照**基线代码的主流写法**定性；zl 旁路报告已出。并行核查。旁路逐批报告完成。主线扫描的 9 处大括号命中经与基线对照（`CCtpMainChannel.cpp:120`、`CCtpNetworkListener.cpp:2200` 等既有代码均为 lambda 头行尾 `{` + body 换行的主流写法）**全部合规，非违规**。现在逐条核实旁路的 5 个“必须修复项”，只修坐实的。Cleanup 顺序 UAF 与 waitingProof 永驻坐实。读 CProcessExecutor 的 WorkerLoop 与 RunTask 循环，确定异常保护与有界等待的修复点。四项全部坐实。实施修复：WorkerLoop 异常保护、RunTask 有界等待、Cleanup 析构顺序、waitingProof 记录兜底。修正刚才引入的 outputsDone 笔误，并检查退出路径的 StopConfirmed 事件条件。删除 edit 造成的残留块，补 `unknownSince` 声明与常量，并给 StopConfirmed 事件加 `stopped` 条件防止超时路径伪造证明。修复 Cleanup 析构顺序与 waitingProof 兜底。四项修复完成。运行验证：主控 Process 测试用无 SUSPENDED 副本绕过天擎拦截，用户侧迟到证明与 Scheduler 纯逻辑测试并行。用户侧测试通过。补上 CProcessExecutor 缺失的日志 include——先查项目内既有用法。`GUEST_TOOL_LOG_DOMAIN` 定义在 Module 头里，执行器反向 include 会破坏依赖方向。查同层执行器的日志域写法后统一。执行器层无日志先例（事件都走 sink）。给 CProcessExecutor 用独立日志域 `\"CProcessExecutor\"`，不反向依赖 Module 头。`CtpLog.h` 在 `ctp_common/utils` 下。给测试脚本补 include 后重跑。缺 CtpLog 实现，把其源文件直接编进测试二进制。依赖链太深，直接复用现成的日志 stub（user_tool 测试已有）。主控进程测试 PASS。提交本批审核整改（预计 ~70 行），并行跑 Scheduler 回归。Scheduler 回归 PASS。但 git 提交未执行（`diff --check` 因 python 写文件引入 CRLF 行尾而失败）。重写为 LF 后提交。`307e1d1`（48 行）提交完成。最终 Debug/Release 增量构建验证。两个构建完成。最终核验产物与全部批次行数，然后汇总。逐批审核全部完成。汇总报告如下：\n\n## 审核方式\n\n- **导出全部未上库批次**：Agent 13 批 + common 1 批的完整 patch 文件。\n- **主线逐批扫描**：对每批新增行做平台宏、大括号、include、任务关联矩阵核查（9 处大括号命中经与基线 `CCtpMainChannel.cpp:120` 等既有代码对照，均为项目主流 lambda 写法，**全部合规**）。\n- **湛卢 CLI 旁路**：逐批（14/14 全覆盖）独立审核，输出报告 `C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\audit_patches\\audit_report.md`；每条结论均经我读码亲自核实后定性。\n\n## 逐批结论\n\n| 批次 | 结论 |\n|---|---|\n| 01 Scheduler 骨架 | UNKNOWN 未证明不释放额度为**设计语义**（设计文档 6.6“不伪造释放”），旁路“加兜底 TTL”建议与设计冲突，拒绝；其余合规 |\n| 02 V4.2 协议接入 | 保留区全零校验与 common/0001 布局逐项一致；SDK 侧同步属联调边界 |\n| 03 公共能力 | 无问题 |\n| 04 受控文件抽象 | 安全设计（O_NOFOLLOW+realpath+NOREPLACE）到位；Linux 非 UTF-8 文件名语义列为建议项 |\n| 05 受控进程抽象 | CREATE_SUSPENDED→AssignJob→Resume 顺序正确；轻项不阻塞 |\n| 06 委托器 | 合规 |\n| 07 File 执行器 | 无问题 |\n| 08 Process 执行器 | **坐实 2 个严重问题，已修**（见下） |\n| 09 user_session 链路 | 两个本批引入问题已由批 12 修复；残留 1 个已修 |\n| 10 主控集成 | target_session 断裂已由批 12 修复；**UAF 窗口坐实，已修** |\n| 11 审计适配 | 无问题 |\n| 12 审核整改 | 修复质量高；TaskBytes 性能列为建议项 |\n| 13 架构图 | 无问题 |\n| common/0001 协议 | 与 Agent 侧逐项一致，无问题 |\n\n## 坐实并已修复（`307e1d1`，48 行，≤1k）\n\n1. **WorkerLoop 无异常保护**（旁路严重）：Process worker 异常会 `std::terminate` 击穿主控进程 → 捕获后上报 `FAILED/ERR_TOOL_INTERNAL_ERROR`，worker 存活。\n2. **停止证明永久轮询**（旁路严重）：`RunTask` 在证明宽限期（5 分钟）后停止 2ms 轮询并做最终 StopTree 尝试；任务额度按设计保留至真实证明，线程资源不再永久耗尽。\n3. **Cleanup 析构顺序 UAF**（旁路中）：executor 析构早于 delegate Stop，迟到停止证明可访问已析构对象 → 调整为先停 delegate 再析构 executor。\n4. **waitingProof 记录永驻**（旁路中）：用户侧 UNKNOWN 未补证记录增加 20 分钟兜底回收，防止 64 槽台账耗尽拒绝新委托。\n\n## 建议项（不阻塞上库，供后续排期）\n\n- `TryAcquire` 改 `find` 消除 map 垃圾条目；`TaskBytes` 结果缓存化避免每轮 JSON 重序列化。\n- Linux 非 UTF-8 文件名策略、`IsCurrentProcessInDesktopContext` Linux 侧补齐 contextId/sessionType 校验、审计补 revoked 丢弃路径。\n- 复杂度类：Scheduler 可拆 OutputStore、两份进程树监护状态机可抽公共组件（涉及结构调整，按短工期原则未动）。\n\n## 验证与最终状态\n\n- ProcessExecutor 全量（无 SUSPENDED 副本绕过天擎）、Scheduler 全量、用户侧迟到证明测试：**PASS**。\n- Debug/Release 增量构建均正常结束，八个 EXE 本批涉及目标已以 `09:05–09:10` 新时间戳重新生成。\n- Agent `feature/guest-tool-executor` HEAD=`307e1d1`：**14 批，每批 ≤1000 行**，合计 8489 行；common `bcb8faf` 不变。\n- 工作区仅剩约定不上库的 4 个 untracked 文件；未推送任何分支。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
