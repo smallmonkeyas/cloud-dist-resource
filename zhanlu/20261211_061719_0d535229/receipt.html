@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 后台任务回执 20261211_060000_f807dc</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 后台任务回执 20261211_060000_f807dc</h1><div class="meta">生成时间：2026-12-11 06:17:19 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"⏱ 后台任务已完成\n任务号: 20261211_060000_f807dc\n原始指令: 修复合入测试验证分支，并重新出安装包\n\n第一步：在工作分支提交修复（独立 fix 批次，2 条描述）。修复已提交到工作分支（`b179534`，18 行）。第二步：切到测试分支合入。cherry-pick 干净合入（设计文档在测试分支存在，无需丢弃）。测试分支现为 **030840dc + 17 个提交**（16 个工作提交 + 本次修复），HEAD=`4afaa65`。第三步：重建 Release 并打包。common Release 完成。构建 Agent 测试分支 Release。Agent Release 构建完成。生成 MSI 并核验。发现偏差并立即修正：common 当前停留在 `feature` 分支（838669e，含 jzh 的 common 合并），刚才的 common Release 库不符合\"jiangzihao 之前基线”要求。切回 common 测试分支（85f566a）并重建依赖链。common Release 已按正确基线（85f566a）重建。重建 Agent Release（链接新 common 库）并重新打包。Agent Release 已用正确 common 库重新链接完成。重新打 MSI 并最终核验。修复合入测试验证分支完成，安装包已重新生成。\n\n## 修复内容\n\n`task.query(kind=1)` 终态时现在携带 `result.terminal`（原任务 status、error_code、result），SDK 通过查询即可拿到 `file.write` 的 `bytes_written` 等业务结果；缓存被裁剪时 `terminal.error_code` 改报 `ERR_TOOL_OUTPUT_EXPIRED`、`result` 为空，与重放语义一致。设计文档查询应答契约已同步。\n\n## 测试验证分支\n\n```text\nAgent  test/guest-tool-validation\n基线   030840dc（jiangzihao 本周首个主线合并之前）\nHEAD   4afaa65d（17 个提交 = 16 个工作提交 + 本次查询修复）\n\ncommon test/guest-tool-validation\n基线   128e0a9（jiangzihao common 合并之前）\nHEAD   85f566a（V4.2 协议提交）\n```\n\n过程中的一个偏差已修正：common 曾短暂停在 feature 分支构建，已切回测试分支并用正确基线重建 common Release、重链接 Agent Release 后重新打包——最终安装包的依赖基线符合要求。\n\n## 构建与安装包\n\nRelease 四个 EXE 全部重新生成（06:11–06:16），MSI 已重新打包：\n\n```text\nD:\\prj\\item\\lingji\\ctp\\ctp\\ctp_build\\package\\platforms\\win\\msi\\out\\CTPAgent-4.0.0.0.msi\n```\n\n- 大小：**33,792,000 字节**\n- 生成时间：**2026-12-11 06:16:34**\n- SHA-256：\n\n```text\n12CAA95DAD9E4BBBC1F428562AB938CEBFF176FBCA5D38936D875685F8B83158\n```\n\n工作分支 `feature/guest-tool-executor`（Agent=`b179534`、common=`838669e`）保持不变，线上主分支未修改，未执行任何推送。\n\n## 重测提示\n\n重新安装该 MSI 并重启云电脑（或执行 `start-ctp-svc.ps1`）后复测。若 `file.write` 后 SDK 仍看不到结果，请提供 SDK 侧收到的原始应答 JSON（终态应答与 `task_query` 应答各一份），以便区分是 Guest 侧回包问题还是 SDK/MCP 聚合层解析问题。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
