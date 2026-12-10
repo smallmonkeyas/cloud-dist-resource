@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【群指令回执】续 SBB8596 检查下写文件后，写成功是否能将结果返回给</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>【群指令回执】续 SBB8596 检查下写文件后，写成功是否能将结果返回给</h1><div class="meta">生成时间：2026-12-10 21:23:23 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"（会话: guest_tool 文档阅读与计划）\n已检查，**file.write 写成功后，结果可以返回给 SDK**，并且已补充了一个针对 SDK 回包的测试验证。\n\n## 回传链路确认\n\n```text\nCCtpPathUtils::WriteFile 原子提交成功\n        |\n        v\nCFileHandler: result.bytes_written = 写入字节数\n        |\n        v\nCToolProcess::Finish:\n  Completed { status=4, error_code=0,\n              result={bytes_written}, stopped=true }\n        |\n        v\nCToolSessionDelegate::HandleCompleted:\n  校验 R/D 和字段，result 原样进入 ToolExecutionEvent\n        |\n        v\nCToolScheduler::ProcessEvent:\n  解析 event.resultJson 到 record.result\n  文件任务不受 Process 输出 EOF 校验影响\n        |\n        v\nSendTerminal -> SendStoredResult\n        |\n        v\nCToolResultSender::Send:\n  {status=4, error_code=0, result={bytes_written}}\n  固定头复用原 R/capability/action，回原认证 Channel\n```\n\n## 关键代码点\n\n- 用户侧写成功：`CFileHandler.cpp:105` 写入 `bytes_written`。\n- 用户终态：`CToolProcess.cpp` 的 `Finish()` 将 `result` 放入 `Completed` 报文。\n- 主控转换：`CToolSessionDelegate.cpp` 的 `HandleCompleted()` 解析 `result` 并携带进事件。\n- 调度终态：`CToolScheduler.cpp` 的 `ProcessEvent()` 将 `event.resultJson` 写入 `record.result`。\n- SDK 应答：`SendStoredResult()` 使用 `record.result` 组包，`CToolResultSender` 回原 Channel。\n- 结果 Schema：Registry 已声明 `file.write` 的 `result.bytes_written`，取值范围 `0..MAX_JSON_SAFE_INTEGER`，与实现一致。\n\n## 运行验证\n\n在 Scheduler 测试中新增了一个直连场景：模拟文件执行器返回：\n\n```json\n{\"bytes_written\":123}\n```\n\n然后断言 SDK 收到的原始应答：\n\n```json\n{\n  \"status\": 4,\n  \"result\": {\n    \"bytes_written\": 123\n  }\n}\n```\n\n运行结果：\n\n```text\nPASS: file write handed off\nPASS: file write terminal replied\nPASS: SDK receives write result through original channel\nscheduler tests: PASS\n```\n\n## 边界说明\n\n- 同一请求的后续重复调用会从终态缓存重放同一结果。\n- 如果缓存因 32 MiB 硬预算被裁剪，重放仍保留原任务状态，但结果体为空并返回 `ERR_TOOL_OUTPUT_EXPIRED`，不会重新执行写文件。\n- 写失败时同样会按 `FAILED`/`DENIED` 等终态回包，SDK 能区分成功结果和失败原因。\n- 测试改动只在临时验证目录，没有修改工作分支代码。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
