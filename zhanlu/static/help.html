@@ -19,15 +19,16 @@ pre{background:#fff;border:1px solid #e5e6eb;border-radius:6px;padding:12px;font
 ul{font-size:13px;padding-left:20px}li{margin:4px 0}
 </style></head><body>
 <h1>Zhanlu 群指令完整用法</h1>
-<p class="tip">生成时间：2026-12-02 23:27:51<br>在企业微信群发送指令（可带 @机器人 前缀），执行结果以「【群指令回执】」开头推回你的个人微信。</p>
-<div class="cards"><div class="card"><b>13</b><span>指令条数</span></div><div class="card"><b>2 类</b><span>稳定短码 S / W</span></div><div class="card"><b>执行/审核分离</b><span>executor / 只读 reviewer</span></div></div>
+<p class="tip">生成时间：2026-12-15 22:30:52<br>在企业微信群发送指令（可带 @机器人 前缀），执行结果以「【群指令回执】」开头推回你的个人微信。</p>
+<div class="cards"><div class="card"><b>14</b><span>指令条数</span></div><div class="card"><b>2 类</b><span>稳定短码 S / W</span></div><div class="card"><b>执行/审核分离</b><span>executor / 只读 reviewer</span></div></div>
 <h2>指令总表</h2>
 <div class="scroll"><table><thead><tr><th>分类</th><th>指令写法</th><th>说明</th><th>示例</th></tr></thead><tbody><tr><td class="grp">查看</td><td><code>状态 / status</code></td><td>查看 zhanlu 状态快照：守护进程、活跃会话、待办进度、token 消耗</td><td><code class="ex">状态</code></td></tr>
 <tr><td class="grp">查看</td><td><code>会话 / sessions</code></td><td>最近 20 条会话（稳定短码、工作区、标题、时间），另发 HTML 明细表文件</td><td><code class="ex">会话</code></td></tr>
 <tr><td class="grp">查看</td><td><code>工作区 / ws</code></td><td>全部工作区列表：W 短码、名称、会话数、完整路径</td><td><code class="ex">工作区</code></td></tr>
 <tr><td class="grp">查看</td><td><code>帮助 / help / ? / 命令 / 菜单</code></td><td>显示指令速查清单 + 本 HTML 详细说明</td><td><code class="ex">帮助</code></td></tr>
 <tr><td class="grp">执行</td><td><code>任务 &lt;描述&gt; / 提示 &lt;描述&gt;</code></td><td>新建会话执行任务；超长或多行自动转为附件，长度不限</td><td><code class="ex">任务 梳理项目结构</code></td></tr>
-<tr><td class="grp">执行</td><td><code>续 &lt;会话标识&gt; &lt;描述&gt;</code></td><td>在已有会话继续；标识可为 S 短码 / 编号 / 标题关键词 / 完整会话 ID，续5 无空格也可</td><td><code class="ex">续 SAB1421 补充结论</code></td></tr>
+<tr><td class="grp">执行</td><td><code>续 &lt;会话标识&gt; &lt;描述&gt;</code></td><td>在已有会话继续；标识可为 S 短码 / 编号 / 标题关键词 / 完整会话 ID，续5 无空格也可；S 短码全库反查，不受「会话」只列 20 条限制</td><td><code class="ex">续 SAB1421 补充结论</code></td></tr>
+<tr><td class="grp">执行</td><td><code>追问 &lt;描述&gt; / 接着问 &lt;描述&gt;</code></td><td>直接续最近一条【Zhanlu 任务完成】微信通知对应的会话，无需记短码、且沿用该会话原 agent/模型；通知里的会话 ID 与 S 短码也可用于「续」</td><td><code class="ex">追问 补充一句结论</code></td></tr>
 <tr><td class="grp">执行</td><td><code>新建 &lt;工作区&gt; &lt;描述&gt; / 开工 ...</code></td><td>在指定工作区创建新会话并执行；工作区可为名称 / W 短码 / 完整路径</td><td><code class="ex">新建 explorable-software 梳理项目结构</code></td></tr>
 <tr><td class="grp">执行</td><td><code>审核 &lt;目录&gt;</code></td><td>对指定目录做只读代码审查（走 reviewer agent，约数分钟）</td><td><code class="ex">审核 D:\prj\xxx</code></td></tr>
 <tr><td class="grp">执行</td><td><code>群内直接发文件</code></td><td>自动下载 txt/md/代码等文件，作为附件交给 zhanlu 按文件内容执行</td><td><code class="ex">直接拖一个 .md 进群</code></td></tr>
