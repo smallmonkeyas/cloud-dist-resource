@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-16 09:39:45 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已整理完成，未修改业务代码。\n\n## 项目根规范已更新\n\n文件：\n\n```text\nD:\\prj\\item\\AGENTS.md\n```\n\n新增长期约束包括：\n\n- 当前工作区路径及跨工作区核对要求；\n- 只读评审、只给方案或先不实施时，不修改代码和 Git 历史；\n- Guest Tool 运行时状态只保存在 `CToolTaskStore`，不使用 ConfigManager/SQLite 高频持久化；\n- VDI/GTK 是当前 SDK 联调范围；\n- `ReadCapabilities()` 对空字符串和配置缺失统一返回空数组，不再使用 `ERR_BUSY` 表示未初始化；\n- 分类能力完整覆盖写、唯一责任方和未来动态更新的读写锁要求；\n- 注释按最终版书写，不写方案代号或迁移过程；\n- Git 写操作边界、分支命名、MR 多提交推送及 `--force-with-lease` 规则；\n- 修复优先合入对应已有提交，不增加最终提交数；\n- Description 控制在 1～3 条，确需超过必须先说明；\n- 提交行数核验、构建核验及文件导出的原始目录约定。\n\n## 项目记忆已清理\n\n已通过记忆工具移除已迁移的旧约束，包括：\n\n- 旧的“MR 只能单提交”规则；\n- 旧的指定 hash 推送规则；\n- Git 暂存与提交限制；\n- 提交次数最小化；\n- 注释、分支命名和文件导出约定；\n- 重复的提交格式说明。\n\n同时统一了记忆中的能力读取语义，避免旧的 `ERR_BUSY` 描述继续误导新智能体。\n\n保留内容包括：\n\n- 项目事实和架构决策；\n- SDK 范围、改动边界等历史事实；\n- 构建环境、工具路径和镜像路径；\n- 历史会话交接摘要；\n- 旁路审核工具使用经验。\n\n记忆目录仍为：\n\n```text\nC:\\Users\\Admin\\.local\\share\\zhanlu\\memory\\ctp-e30d271a30e2\n```\n\n现在的新智能体协作方式是：**先读项目根 `AGENTS.md`，以项目记忆补充历史和事实，再以当前代码为最终事实依据。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
