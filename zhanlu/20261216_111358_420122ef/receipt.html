@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-16 11:13:58 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已完成工作区通读。总体情况如下：\n\n## 工作区性质\n\n- 这是 **CTP 多仓镜像工作区**：根目录下 13 个 `*.git` 裸镜像 + `restored/ctp/` 源码工作树（含 `.repo/manifests`）。`AGENTS.md`、`WORKSPACE.md`、实施计划、评审报告只保存在工作区，不入仓。\n- 工程规范的唯一来源是根目录下的 `AGENTS.md`（含提交规范、架构不变量、合并防丢检查）；`ctp_agent` 仓内另有一份导航版规范，冲突时以项目根为准。\n- 当前主线任务是 **Guest Tool 首版 + 公共能力接口改造**，2026-12-15 已授权实施：自有接口直接替换、不留兼容层；每批提交增删合计 <1000 行；只本地提交不推送；不改框架、总线和他人模块。\n\n## 两仓当前状态（直接读取 `.git` 元数据核实）\n\n**ctp_common**：HEAD = `feature/guest-tool-v1`，仅 1 个提交 `1d7c5b2`（集中定义能力和动作编号，基线 `b8ad15b`），与交接文档一致。\n\n**ctp_agent**：HEAD 已切换到 **`feature/guest-tool-examples`**，这是 `WORKSPACE.md` 未记录的新进展。完整提交链：\n\n| 阶段 | 分支 | 提交 |\n|---|---|---|\n| 基线 | feature/guest-tool-executor | `67604ea` |\n| 首版 4 批 | feature/guest-tool-v1 | `3a7c143` → `963017b` → `bd9da61` → `a807bef` |\n| Shell/信任 2 批 | feature/guest-tool-trust | `f0cf809` → `59babf1` |\n| **新增 3 批** | feature/guest-tool-examples（当前） | `54690c9` 测试按主服务/系统抽象分层登记 → `43ea3d6` 截图预览与浏览器标题双进程接入样例 → `61190ea` Shell 与文件工具文档 + SDK 控制应答校准 |\n\n所有分支均为本地分支，裸镜像 packed-refs 中只有旧的 executor/test 分支，确认未推送。\n\n## 代码与文档结构现状\n\n- **主控侧** `guest_tool_module/`：`CGuestToolModule` + `capability/`（只读注册表、策略）、`scheduler/`、`executors/{file,process}`、`session_delegate/`、`audit/`、`tool_message/`，新增 `examples/CDesktopExampleExecutor.h`。`IToolExecutor.h` 只有 `Plan/Start/Cancel/Stop` 四接口 + Sink 事件（Started/Output/Completed/StopConfirmed），执行器不直接发业务应答。\n- **用户侧** `processor_tool/`：`CToolProcess` + `handler/` + 新增 `examples/CDesktopExampleHandler.h`。\n- **测试**：原 `tests/gtest_tests/guest_tool/` 已不存在，改为按 `main_service/`、`system_abstraction/`、`user_session/`、`middleware/` 分层登记（`test_capability_manager.cpp`、`test_guest_tool.cpp`、`test_sys_helpers.cpp`、`test_guest_tool_example.cpp` + `fakes/`）。\n- **文档**：主设计文档与 SDK 接口说明保留在 `docs/design/guest_tool/` 子目录；新增两份平铺中文文档《Shell 与文件工具实现方案.md》《Guest Tool 新能力接入示例.md》，符合文档平铺约定。\n\n## 验证状态与未关闭风险（据交接文档）\n\n- Windows MinGW 下 Qt 5.15.2 / 6.12.1 独立测试均通过（trust 阶段各 8 项）；**未做**生产完整链接、真实双进程、SDK 客户端联调；Linux Docker 不可用，未验证编译。examples 分支新增 3 批的验证结果尚无记录。\n- Guest Tool 执行与发布**默认关闭**，联调需同次 configure 显式加 `-DCTP_GUEST_TOOL_ISOLATED_TEST=ON`，该开关不构成授权。\n- 未关闭项：总线连接身份与调用授权（S2）、文件提交/原子替换边界（S1）、停止证明与跨进程重启隔离；治理工具返回码 2 的遗留告警保持外部规则未动。\n\n## 本次核对的限制\n\n本机 MSYS bash 无法进入 `\\\\vdisksvr\\:C\\...` 这类 UNC 路径（此前的 `git`/`ls` 报错均为 shell 访问受限的假象，并非仓库缺失），因此分支与提交信息通过直接读取 `.git` 的 HEAD、COMMIT_EDITMSG、logs/HEAD 完成；**未执行** `git status` 与 `git diff --check`，工作树是否存在未提交改动未核实。后续需要跑 git/构建命令时，需先解决该 UNC 路径的 shell 访问问题（如映射盘符）。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
