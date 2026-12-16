@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-16 23:28:20 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"三项工作全部完成，汇总如下。\n\n---\n\n## 一、Win 编译验证：✅ 通过\n\n**环境**：本机实际为 VS2022 BuildTools（`D:\\VS2022BT\\BuildTools`）+ Qt 6.12.1 msvc2022_64 + Windows SDK 10.0.26100.0。`build_config.json` 指向 VS2026（本机不存在）且 `build_targets.ps1` 生成器硬编码 `Visual Studio 18 2026`，因此未改动共享构建资产，改用 `Temp\\run_win_build.bat` 以脚本**等价参数**执行（生成器适配为 `Visual Studio 17 2022` / v143，含 `CTP_AGENT_WIN_STUB=ON`、`CTP_AGENT_BUILD_TESTS=OFF`、`BUILD_CONFIG_TOOL=ON`、Qt6 路径等），按 ctp_common → ctp_agent 顺序构建。\n\n**结果**（日志 `Temp\\win_build.log`）：\n- `===== WIN BUILD ALL OK =====`，**0 错误**（1279 条警告，多为既有 C4267 size_t 转换警告）\n- 产物齐全：`ctp-main-svc.exe`、`ctp-usr-svc.exe`、`ctp-config.exe`（MSI 硬契约）、`CtpError.dll`、`CtpSysHelpers.dll` 等\n- 合并代码编译证据：Guest Tool 主控 7 个核心源文件编译记录 467 处、用户侧 4 个源文件 13 处，两进程均链接成功\n\n**过程中解决的三类问题**：\n1. **代码侧缺陷（需整改）**：`ctp_errors.h` 为 UTF-8 无 BOM，中文注释在 MSVC 936 代码页下解析错位导致 `C2144/C2065` 等错误。该文件四方版本一致，**非本次合并引入**，系已推送的 `40da879` 纳入 Tool 错误码后触发。加 `/utf-8` 后通过，建议后续在构建模板统一该选项。\n2. 验证操作问题：直接 `-D CMAKE_CXX_FLAGS=/utf-8` 覆盖了 CMake 默认 `/EHsc`，导致 Boost 判定无异常支持、链接 `boost::throw_exception` 失败；改为显式保留 `/DWIN32 /D_WINDOWS /W3 /EHsc` 并追加 `/utf-8` 后解决。\n3. 环境问题：`ctp_agent` 旧 CMakeCache 的 toolset 冲突，清除后重新 configure。\n\n---\n\n## 二、libingqiang 的提交与规范文档\n\n未推送的 31+4 个提交作者均为 **sunchengxin**；libingqiang 提供的是**规范与基准**：\n\n| 提交 | 内容 | 审核采用要点 |\n|---|---|---|\n| ctp_build `5e99bc1` | 《CTP 架构设计要点与评审方法培训》v4.16 | 跨平台分层/充分解耦/标准化协同；问题三档定性（阻断/需整改/提示） |\n| ctp_build `da609bc` | 项目根 AGENTS.md 升级 | 初始化自检、变更门禁、协议灰度四场景 |\n| Agent `199423e` | 仓库级 AGENTS.md（117 行） | 目录模板、EventRouter/Processor、include guard 用 `#ifndef FILENAME_H`、COMMIT_TEMPLATE |\n| Agent `8b8778e`/`cef3c55`/`cdb8a07` | ModuleBus 示例与分层测试、IpcCondition | **示例独立于生产目标**、`include/+platforms/{linux,win}` 模板 |\n| Agent `Guest Tool 未推送提交审查与整理方案.md`（ff 带入） | 既有初审（Codex 出具） | 本次已逐项核实并覆盖其未审的后段提交 |\n\n---\n\n## 三、未推送提交审核（31 个 agent + 4 个 common）\n\n### 需整改：提交信息不规范（8 个）\n\n| 提交 | 问题 |\n|---|---|\n| agent `3a7c143`、`963017b`、`bd9da61`、`a807bef` | 缺 `Code Source From`、`AI Co-author`、Description 编号列表、`Add #CMSSPD20210010-63` 任务号（仅一段自由说明） |\n| common `1d7c5b2` | 缺同一组模板字段 |\n| agent `af8a38c` | Description 5 条超上限；第 1 条含\"本次修改由湛卢完成：\"过程性自述 |\n| agent `a75afa5`、`26f3b8a` | 第 1 条含同类自述；`26f3b8a` Description 4 条超上限 |\n\n另：本地前 12 个提交中 `ebe4bee`、`0c72881`、`eadf523`、`bff9d65`、`ea31b8f`、`d6363f4`（各 4 条）与 `35ac72d`（6 条）Description 超 1~3 条约定，其余字段齐全，整改时一并归并。\n\n### 需裁决：`ReadCapabilities` 契约变化（阻断级语义确认）\n\n合并进来的镜像分支将能力读取语义改为**全分类发布后才交付快照**：`!s_ready` → `ERR_IO_ERROR`；任一分类配置为空串（含 Reset 后从未发布）→ `ERR_IO_ERROR`。这与项目既定决策\"**空字符串或配置缺失统一返回空数组，不区分是否初始化完成**\"直接冲突。新语义系镜像分支刻意演进（`5fc271f`\"未发布完整分类时不交付部分数据\"），但影响 WebRTC SDP 协商降级路径（例如 peripheral 无发布者时协商将从\"空数组\"变为整体失败）。`Publish()` 按发布者汇总、整组读写共用 `s_mutex` 符合并发契约，无问题。**请裁决采用哪套契约，或同步更新决策与 SDK 文档。**\n\n### 合规项（已逐项核验）\n\n- **行数**：31 个提交新增+删除全部 <1000（最大 `ebe4bee` 999、`ea31b8f` 995）✓\n- **标题**：全部 `[V4.0.0] type: 中文简述` ✓；AI 协作者署名真实（Zhanlu / GPT）✓\n- **架构**：业务层无新增平台条件编译（`LogMilestones.h` 的 `_WIN32` 为已推送历史）；无跨模块内部 include；`system_abstraction` 仅承载 OS 能力 ✓\n- **协议**：`ToolMessageHeader` 保持 52 字节 `pack(1)` 布局、有效字段偏移不变、删除字段归零 reserved；未新增 CTP 网络枚举/VDAgent 子消息号；公共协议目录保持 C header-only ✓（SDK/MCP 需同步新报文，属版本同步部署要求）\n- **规范细节**：新头文件均为 `#ifndef XXX_H` 无 `#pragma once`；示例 `GuestToolUsageExample.cpp` 独立于生产目标；共享登记文件（两处 CMake GLOB 与引用）完整 ✓\n\n### 在途未提交改动（同属未推送范围）\n\n- `CPolicyGate.h`：仅 ASCII 注释图空格对齐，无逻辑变化 ✓\n- SDK 接口文档：表格后 +1 空行，排版 ✓\n- `cutt_redirect_disk_driver` 子模块指针：本地 `b96a568` 领先记录 `8d75ed8`，需按审查方案单独决定提交或排除\n- 未跟踪：`Guest_Tool_Executor_V2.9.md`（design/archive 两份）、`进程执行详细设计文档.md` 待归位；**3 个 docs zip 不应入库**\n\n---\n\n## 四、整改建议\n\n1. 按既有《未推送提交审查与整理方案》做历史整理：8 个不规范提交经 amend/fixup 补齐模板字段、去除过程自述、Description 归并至 1~3 条；保留真实 AI 署名与验证结论\n2. 裁决 `ReadCapabilities` 契约后同步代码/文档/项目记忆\n3. 构建侧统一 `/utf-8`（建议落 `build_template.cmake`，需评审后实施）；本机 `build_config.json` 的 VS2026 配置与实际 VS2022 不符，且 `build_targets.ps1` 生成器硬编码，建议后续参数化\n4. 推送前补做 Linux 构建（本次仅验证 win），并重新核对共享登记文件"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
