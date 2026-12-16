@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-16 09:34:19 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"当前工作区对应的湛卢项目记忆目录是：\n\n```text\nC:\\Users\\Admin\\.local\\share\\zhanlu\\memory\\ctp-e30d271a30e2\n```\n\n主要内容：\n\n| 文件 | 作用 |\n|---|---|\n| `project.md` | 项目事实、架构决策和长期约定 |\n| `corrections.md` | 你明确纠正过的规则，例如 Git 操作边界、提交数量、注释规范 |\n| `environment.md` | 环境路径、构建命令和工具信息 |\n| `sessions\\` | 历史会话交接摘要 |\n| `manifest.json`、`state.json`、`index.kmem` | 湛卢内部状态，不建议直接喂给其他智能体 |\n\n## 只喂记忆文档是否足够\n\n**可以作为上下文补充，但不建议把它当作唯一约束来源。**\n\n原因是：\n\n- 记忆包含历史状态和过程信息，可能随着代码演进而过时；\n- 不同智能体不一定会把记忆内容视为强制规范；\n- 新智能体是否支持该目录的自动召回，取决于它自身的记忆机制；\n- 仅复制目录到另一位置，不一定会形成同一个项目作用域。\n\n## 更稳妥的方式\n\n采用“**仓库规范 + 项目记忆**”两层：\n\n### 1. 约束的权威来源放在仓库中\n\n当前工程规范入口：\n\n```text\nD:\\prj\\item\\AGENTS.md\n```\n\n相关架构导航：\n\n```text\nD:\\prj\\item\\lingji\\ctp\\ctp\\ctp_build\\AGENTS.md\n```\n\nAgent 仓库自身导航：\n\n```text\nD:\\prj\\item\\lingji\\ctp\\ctp\\ctp_server\\ctp_agent\\AGENTS.md\n```\n\n新智能体进入项目时应先读这些文件。需要长期强制执行的规则，应维护在权威规范中，而不是只存在于聊天记录。\n\n### 2. 记忆文档负责补充项目历史\n\n给新智能体时，优先提供：\n\n```text\nproject.md\ncorrections.md\nenvironment.md\nsessions\\ 中最近且相关的交接摘要\n```\n\n不需要提供 `index.kmem`、`state.json` 等内部状态文件。\n\n如果新智能体仍使用湛卢，并且工作区根路径保持不变，项目记忆可以按现有机制继续使用；如果是其他智能体，则把上述文档作为显式上下文输入。\n\n**简而言之：规范放 AGENTS.md，历史决策放项目记忆，新会话只读当前代码核对事实。** 不需要你每次重新口述约束，也不建议用记忆文档替代代码和仓库规范。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
