@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-16 21:47:18 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已完整掌握当前项目与工作区情况，汇总如下。\n\n## 一、工作区总体结构\n\n`D:\\prj\\item\\lingji\\ctp\\ctp\\` 是 **repo 工具管理的多仓库工作区**（各仓库 `.git` 为指针文件，指向 `../../.repo/projects/ctp/*.git`），工作区根本身不是 Git 仓库。CTP（算力传输协议）是云电脑解决方案，各仓库职责：\n\n| 目录 | 职责 |\n|---|---|\n| `ctp_server/ctp_agent` | 服务端 Agent（三层架构 + 5 进程），**当前主战场** |\n| `ctp_server/ctp_agent_tool_executors` | Tool Executor PoC 树 |\n| `ctp_client/ctp_sdk_core`、`ctp_sdk` 等 | 客户端 SDK（本期 Tool 适配以本地 VDI/GTK 为准，不走这里） |\n| `ctp_common` | 线协议定义 + 工具库 + 统一错误码 |\n| `ctp_build` | 构建入口 + AI 资产 + 架构导航 AGENTS.md |\n| `ctp_thirdparty` / `ctp_auto_test` | 三方预编译库 / 自动化测试 |\n| `ctp_workspace_mcp`、`ctp_workspace_sdk_ts` | 新增工作区仓库（仅 Initial commit + README） |\n\n## 二、各仓库分支与状态\n\n| 仓库 | 分支 | 工作区状态 |\n|---|---|---|\n| ctp_agent | `feature/guest-tool-executor` | **有未提交改动**（见下） |\n| ctp_common | `test/guest-tool-validation`（tip `e64377a` Tool RPC固定头对齐V4.2协议） | 干净 |\n| ctp_agent_tool_executors | `dev_cutt_4.0.0_local_tools` | 干净 |\n| ctp_build / ctp_thirdparty / ctp_auto_test / ctp_sdk* / ctp_workspace_* | `feature/guest-tool-executor` | ctp_build 有 2 个未跟踪文档，其余干净 |\n\n**ctp_agent 未提交改动**：\n- 已修改：`CPolicyGate.h`、`Guest_Tool_SDK接口说明文档（含MCP约束说明）.md`、`cutt_redirect_disk_driver`（子模块指针）\n- 未跟踪：`Guest_Tool_Executor_V2.9.md`（design 与 archive 各一份）、`进程执行详细设计文档.md`、3 个 docs zip 包\n\n## 三、当前工作重点（结合项目记忆）\n\n主线是 **Guest Tool / Tool Executor 方案 B→C1 迁移**，ctp_agent 最近 5 个提交均围绕此：审计事件适配 → 会话/调度/停止证明审核整改 → 公共能力架构图 → 逐批复核加固 → 核心流程注释补齐（tip `67604ea`）。关键既定决策：\n\n- **改动边界**：仅限 guest_tool_module 自身、ctp_common 协议落点、接入层（modules_def.h / modules_config.cpp / CMake / user_session 注册）\n- **协议**：`CTP_MSGC_MAIN_TOOL_DATA=133` / `CTP_MSG_MAIN_TOOL_DATA=127` 坚决删除；删除时须同批处理 PoC 树引用\n- **运行时状态**：进程内 `CToolTaskStore`，不用 ConfigManager/SQLite 做高频持久化\n- **能力协商**：WebRTC SDP 直接调 `CCtpCapabilityManager::ReadCapabilities()`，不加 CoreManager 转发\n- **批次口径**：每批 600~1000 行；构建顺序 ctp_common → ctp_agent，rebase 后必须重编\n\n## 四、规范体系（当前生效）\n\n- **工程规范唯一权威**：工作区根 `AGENTS.md`（2026-12-16 09:09 版，已注入上下文），涵盖决策顺序、架构不变量、命名/注释约定、Git 操作边界、合并防丢检查\n- **架构导航**：`ctp_build/AGENTS.md`（分层职责、通信选型、标准载体、协议兼容性四场景），与工程规范分属不同用途\n- **项目记忆**：保存历史决策与会话交接，不替代仓库规范；冲突时以当前真实代码和用户最新口径为准\n\n工作区处于 Guest Tool 迁移的审核加固阶段，ctp_agent 有若干文档与 `CPolicyGate.h` 的在途改动未提交，后续动手前需先核对这些在途改动与目标批次的关系。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
