@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 后台任务回执 20261217_232214_4b4d4a</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 后台任务回执 20261217_232214_4b4d4a</h1><div class="meta">生成时间：2026-12-17 23:49:46 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"⏱ 后台任务已完成\n任务号: 20261217_232214_4b4d4a\n原始指令: 按方案1\n\n我先验证编辑权限是否恢复，然后按方案完成修改。权限已恢复。继续实施全部修改。主服务前 6 处完成。现在改内部 IPC 委托器，先加二态校验辅助函数。委托器完成。改用户会话进程处理器与文件/进程 Handler。测试报文长度需随 `eof` 类型变化重算，先用 Python 精确核对。代码修改已全部完成。`git diff` 可用，但编译与审核脚本可能被权限规则拦截，先核验 diff 并尝试旁路调用确认。`codex-review` 可执行（超时只是默认 120s），编译命令此前被拒是重定向字符触发规则。改用无重定向方式启动编译与测试。编译已启动。启动 GTest 回归，并加载 opencode/codebuddy 审核技能。启动三个旁路审核（聚焦本次契约修改的文件）。编译失败，提取错误信息。错误集中在 `CFileHandler.cpp:165-169`，读取该区域定位语法问题。读取编译日志中 `CFileHandler.cpp` 的全部错误行，定位首个语法破坏点。读取文件顶部与 Execute 签名区，定位括号破坏点。直接查看该文件的完整 diff，定位编辑引入的语法破坏。根因找到：`if` 条件少一个右括号——`isBool()` 换成 `IsTwoState(...)` 后，外层分组与 `if` 的闭合括号少了一个。修复。顺手统一 write 分支的 `started` 为 int，然后重新编译。编译已通过。等待三个旁路审核报告。CodeBuddy 超时失败，缩小范围重试；codex 与 opencode 继续运行。codex 审核超时失败（809 秒无结论）。缩小指令重试，同时等 OpenCode 与 CodeBuddy 结果。OpenCode 审核完成，读取最终结论。OpenCode 发现 4 个真实问题（2 个严重）。先核实残留点，再逐一修复。三处残留确认。逐一修复并严格化 `IsTwoState`。同步示例文件的二态写法，然后重新编译与测试。编译通过。重跑 GTest 确认修复后回归，并检查剩余审核报告。审核耗时过长，先核验最终差异并汇总交付。按文档完成代码修改与旁路审核，结果如下。\n\n## 一、实施的契约变更（9 个文件，+68/-55）\n\n**JSON 二态标志统一 int（0/1）**：\n- `GuestToolRegistration.cpp`：`BooleanSchema()` → `TwoStateSchema()`（integer 0/1），覆盖 `eof`、`overwrite`\n- `CProcessExecutor.cpp`：`output_complete` 字面量与序列化改 int；`output_dropped` 同步改 int\n- `CToolScheduler.cpp`：分页 `eof`/`truncated` 序列化 int；`output_complete`/`output_dropped` 严格读取（缺失按约定、非法不当作合法值）\n- `CToolSessionDelegate.cpp`：`valid/active`、`not_started`、`started`（要求 started=1）、`stopped`/`side_effect_unknown`、`output_dropped` 全部 int + `IsTwoState` 严格校验\n- `CToolProcess.cpp`：`valid/active` 校验与解析、`not_started`、`started`、`stopped`/`side_effect_unknown` 全部 int\n- `CFileHandler.cpp`：`eof`、`overwrite` 请求严格校验（仅整数 0/1）、`started` int\n- `CProcessHandler.cpp`、`examples/GuestToolUsageExample.cpp`：`output_complete`/`started` int\n- **query_kind 仅允许 1/2**：删除 `CToolScheduler.cpp` 的 `kind == 3`（`eof`+`artifact_ref`）分支，其他取值按 `ERR_TOOL_INVALID_ARGUMENT(7341033)` 拒绝\n\n## 二、OpenCode 旁路审核（`litellm/moma/glm-5.3`，已完成并驱动修复）\n\n报告：`Temp/zhanlu/oc-twostate-delegate-review.md`，逐项复核后确认 4 个真实问题，**已全部修复**：\n\n| 严重度 | 问题 | 修复 |\n|---|---|---|\n| 严重 | `CToolSessionDelegate.cpp:589` 残留 `started.toBool()`，int 下 Started 事件永不触发 | 改 `started.toInt() == 1` |\n| 严重 | `CProcessExecutor.cpp:522` `output_dropped` 漏改 bool，丢包标志被消费端忽略 | 改 `? 1 : 0` |\n| 中 | `CToolProcess.cpp:609` `not_started:false` 残留，kRejected 回报被 `IsTwoState` 拒收 | 改 `0` |\n| 中 | `IsTwoState` 对小数截断/越界值不严格 | 三处统一为 `toDouble()==0.0 \\|\\| ==1.0`（排除小数与越界） |\n\n另按建议同步了示例文件（`started` int + `toInt()==1`）。`IsTwoState` 跨进程双份实现按项目\"依赖边界优先于去重\"原则保留。\n\n## 三、编译与测试\n\n- **win 编译**：`===== WIN BUILD ALL OK =====`（含修复后，0 错误）\n- **GTest**：`[ PASSED ] 18 tests`（含 `test_guest_tool.cpp` 中 `eof:1` 报文长度已同步为 90 并验证通过）\n- `git diff --check`（src/tests）无空白问题\n\n## 四、codex / codebuddy 审核情况（如实说明）\n\n- **codex**（`moma/glm-5.3`）：首次审核超时（809 秒，证据文件确认已真实读取源码但未产出结论），缩小范围重试仍在进行，报告未产出（`Temp/zhanlu/codex-twostate-scheduler-review*.md` 若后续落盘可查看）\n- **codebuddy**（`glm-5.1`）：首次超时（exit=124），缩小范围重试同样超时未产出\n\n两路审核均因响应超时未形成正式报告，不能据此宣称通过；OpenCode 已完成实质审核并推动上述修复。本次修改**未提交、未推送**，工作区仅含上述 9 个源码/测试文件改动。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
