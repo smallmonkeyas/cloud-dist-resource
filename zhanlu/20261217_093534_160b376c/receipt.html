@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 09:35:34 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"真正执行 file.read/write 的位置与 Shell 同构：**主服务只做计划不碰文件，实际字节读写在 ctp-usr-svc 用户会话进程里，由 `CFileHandler::Execute` 调用系统抽象 `CCtpPathUtils::ReadFile/WriteFile`，最终落到 `platforms/{win,linux}/CtpPathUtils.cpp` 的 OS 系统调用**。\n\n## 一、主服务不执行文件操作\n\nff 收敛后的主服务 `CFileExecutor.cpp`（仅 115 行）只剩 Plan，直接标记走用户委托：\n\n```cpp\n// CFileExecutor.cpp:110-113\nIToolExecutor::ExecutionPlan plan;\nplan.workspace   = true;    // 与 Shell 共用同一受控工作区互斥\nplan.userSession = true;    // 只由用户进程执行，主服务无 Start 执行路径\n```\n\n## 二、用户侧执行入口：`CFileHandler::Execute`\n\n由 `CToolProcess::FindRoute` 静态路由（`TOOL_CAP_FILE` + `TOOL_FILE_READ/WRITE`）分发到登录用户 Worker，两个真正的执行调用点：\n\n```cpp\n// file.read —— CFileHandler.cpp:111\nconst auto page = CCtpPathUtils::ReadFile(root, ToolUtf8(path), offset, maxBytes);\n// 成功后在同一对象读到的页直接组应答（122-125行）：\n//   chunk_base64 / start_offset / next_offset / eof\n\n// file.write —— CFileHandler.cpp:144\nconst auto status = CCtpPathUtils::WriteFile(root, ToolUtf8(path), data,\n    args.value(\"overwrite\").toBool(false), systemError, [&]() {\n        expired = Clock::now() >= deadline;\n        return expired || task.cancel->load();   // 提交前最后一次可撤销检查\n    });\n// 成功返回 {\"bytes_written\": data.size()}\n```\n\n`root` 即 `task.workspaceRoot`（登录用户 `Documents/CtpGuestTool`），执行前 `TrustedRoot` 复核存在、是目录、非符号链接并取 canonical 路径（`CFileHandler.cpp:56-66`）。\n\n## 三、真正做系统调用的平台实现\n\n### file.read（同一已校验文件对象上读一页，避免校验后重开路径）\n\n**Windows**（`platforms/win/CtpPathUtils.cpp`）：\n\n```cpp\nFileReadResult CCtpPathUtils::ReadFile(...)                     // :298\n    // CreateFileW 打开经 VerifyExistingFileWithinRoot 校验的对象（:163）\n    if (!GetFileSizeEx(file.Get(), &size) ||\n        !SetFilePointerEx(file.Get(), position, nullptr, FILE_BEGIN))  // :349 定位 offset\n    ...\n    if (!::ReadFile(file.Get(), result.data.data() + total, requested, &count, nullptr))  // :361 循环读页\n```\n\n**Linux**（`platforms/linux/CtpPathUtils.cpp`）：`open`（:83）→ 定位 → `::read` 循环读页（:304）。\n\n返回 `FileReadResult{data, start_offset, next_offset, eof}`（原始字节，Base64 编码在 Handler 层做）。\n\n### file.write（同目录临时文件 + 完整写入 + 刷盘 + 取消窗口 + 原子提交）\n\n接口头文件注释即执行流程（`CtpPathUtils.h:70-83`）：\n\n```text\nverify root/parent -> create temp -> write all -> flush/fsync\n                                      |\n                         +------------+------------+\n                      cancel?                    commit\n                         |                         |\n                   unlink temp                atomic rename\n                   target unchanged           old or new target\n```\n\n**Windows**（`platforms/win/CtpPathUtils.cpp`）：\n\n```cpp\nCScopedHandle file(CreateFileW(NativePath(temporary)..., GENERIC_WRITE | DELETE, ...));  // :458 同目录临时文件\nconst BOOL ok = ::WriteFile(file.Get(), data.constData() + total, requested, &count, nullptr);  // :475 完整写\nif (!FlushFileBuffers(file.Get()))  // :483 刷盘后才进入取消检查与原子提交（句柄重命名）\n```\n\n**Linux**（`platforms/linux/CtpPathUtils.cpp`）：\n\n```cpp\n// parent fd -> openat(temp) -> fsync -> revalidate -> renameat   (:371 注释)\nconst ssize_t count = ::write(file.Get(), data.constData() + total, ...);   // :421 完整写\nif (fsync(file.Get()) != 0)                                                 // :434\n... renameat(dir, temporary, dir, name) == 0                                // :452 原子提交\n// :171 另有 syscall(SYS_renameat2, ..., RENAME_NOREPLACE) 处理 overwrite=false 的不覆盖创建\n```\n\n取消语义：`cancelCheck` **只在 flush 后、提交前调用一次**；提交成功后不再检查、也不宣称撤销（`CtpPathUtils.h:89`），对应 `CFileHandler` 里\"expired + Cancelled → TIMED_OUT，否则 Cancelled\"的映射（:149-152）。\n\n## 四、调用链总结\n\n```text\nSDK file.read/write\n  → 主服务 CGuestToolModule/CToolScheduler：Schema 校验 + CFileExecutor::Plan(userSession=true) + 委托\n  → ctp-usr-svc 的 CToolProcess（登录用户 Worker）\n  → CFileHandler::Execute                    ← 业务校验/Base64/组应答\n  → CCtpPathUtils::ReadFile / WriteFile      ← 受控对象与提交流程\n  → win: CreateFileW/::ReadFile/::WriteFile/FlushFileBuffers/原子重命名\n    linux: open/::read/::write/fsync/renameat(2)   ← 真正读写磁盘字节的地方\n  → 结果原路返回（读：页字节+偏移+eof；写：bytes_written）\n```\n\n与 Shell 的对照：Shell 的\"真正执行\"是 `CCtpControlledProcess::Start` 创建的解释器子进程；file.read/write 没有子进程，**就是用户会话进程内直接执行的同步文件系统调用**，读写在同一个经根边界校验的文件对象上完成，写入经临时文件原子提交保证不暴露半份内容。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
