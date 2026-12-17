@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 19:47:34 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 结论先说\n\n**只把 `powershell` 加进白名单不够**。`powershell.exe` 不在 `System32` 根目录（实际在 `%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`），而 Windows 侧解析器只拼 `System32\\<name>.exe`，因此会与 `sh` 一样卡在 `ERR_NOT_FOUND(5)`。必须同时改系统抽象层的程序解析。\n\n## 一、必须改造（3 处，缺一不可）\n\n**1. Windows 程序解析** — `src/system_abstraction/sys_helpers/platforms/win/CtpControlledProcess.cpp:256-272`\n\n```cpp\nGetSystemDirectoryW(directory, MAX_PATH);            // 仅 C:\\Windows\\System32\nconst QFileInfo file(dir + \"/\" + name + \".exe\");     // 强制 .exe，不查 PATH\n```\n\n需扩展为受控的多目录解析（如追加 `System32\\WindowsPowerShell\\v1.0`），或引入「逻辑名 → 相对子路径」映射。必须保持头文件 `CtpControlledProcess.h:38-40` 承诺的约束：**不查调用者 PATH、不接受调用方传入路径**。这是 `system_abstraction` 公共层改动，按 AGENTS.md 需先经你裁决。\n\n**2. 主服务执行器** — `modules/guest_tool_module/executors/process/CProcessExecutor.cpp`\n\n| 位置 | 现状 | 需改 |\n|---|---|---|\n| `:54` | `PROGRAM_PERMITS[] = {\"hostname\",\"whoami\",\"ping\",\"cmd\",\"sh\",\"bash\"}` | 增加 `\"powershell\"` |\n| `:92-111` `ValidateArguments` | cmd→`/c`、sh/bash→`-c`、ping 四形态、其余 `argv.empty()` | 增加 powershell 形态分支（首参固定 + 命令正文非空） |\n| `:176-177` | `shell = cmd \\|\\| sh \\|\\| bash` | 纳入 powershell，否则会被当作本地诊断程序走 `:185-203` 的 `ResolveExecutable` + cwd 边界校验并因解析失败返回 `ERR_NOT_FOUND` |\n\n`:179-182`（`launch && shell` → `POLICY_DENIED`）、`:247-248`（`userSession/workspace = shell`）、`IsAvailable()`（`:786-791`）随 shell 判定自动覆盖，无需单独改。\n\n**3. 用户会话 Handler** — `processor_tool/handler/process/CProcessHandler.cpp`\n\n| 位置 | 现状 | 需改 |\n|---|---|---|\n| `:48-55` `ResolveExecutable` | 仅接受 cmd/sh/bash | 增加 powershell |\n| `:57-68` `ValidArguments` | cmd→`/c`、sh/bash→`-c`、其余 `false` | 增加 powershell 形态，规则须与主服务一致（两侧漂移会导致\"主服务放行、用户侧拒绝\"） |\n\n## 二、需要你裁决的设计点\n\n1. **参数形态白名单**：powershell 能力面远大于 cmd。建议只允许 `-Command`/`-c`，显式拒绝 `-EncodedCommand`/`-EncodedArguments`（Base64 可绕过参数审计）、`-File`、`-ExecutionPolicy`；是否由 Guest 侧强制注入 `-NoProfile -NonInteractive`（cmd 当前无此注入，\"与 cmd 一样\"则不加）。\n2. **环境变量**：`CProcessHandler.cpp:161` 固定 `inheritEnvironment = false`，`:70-94` 仅允许 `LANG`/`LC_ALL`/`TZ`。powershell 在无 `PATH`/`PSModulePath`/`SystemRoot` 时外部程序调用与模块加载行为异常，是否放行需决策。\n3. **输出编码与退出码**：powershell 重定向可能输出 UTF-16LE，现有 `stderr_tail` 仅做 `fromUtf8`→`fromLocal8Bit` 回退；`$LASTEXITCODE` 与 `exit` 语义也不同于 cmd。是否需要新增编码归一化处理，属新增能力。\n4. **Linux 侧**：`platforms/linux/CtpControlledProcess.cpp:216-232` 只查 `/usr/bin`、`/bin`。若不引入 `pwsh`，Linux 上应保持解析失败（`ERR_NOT_FOUND`），需明确该行为是\"不支持\"而非缺陷。\n\n## 三、不需要改\n\n- `GuestToolRegistration.cpp:192-214`：`program_id` 是自由字符串（`StringSchema(1,128)`），未枚举白名单。\n- `ToolHandlerRegistration.cpp`（按 capability/action 路由）、`CToolScheduler`、`CToolSessionDelegate`、`CToolMessageParser`、`CPolicyGate`、`ctp_common` 协议：均不感知 `program_id`。\n\n## 四、配套\n\n- **测试**：`tests/gtest_tests/main_service/test_guest_tool.cpp` 现覆盖 registry/报文/策略/文件计划，未覆盖 process 参数形态，需补 powershell 正反例。\n- **文档同步**（AGENTS.md 第四节）：`Shell 与文件工具实现方案.md:83-87,125-133`、`Guest Tool Executor 设计文档.md`、`Guest_Tool_SDK接口说明文档.md:414-420`（5.2 shell 参数表）；`进程执行详细设计文档.md` 为未跟踪且已过期。\n- **部署**：主服务与 user_session 必须同版本一起发布（两侧校验规则耦合）。\n- **MCP 侧**：本地 MCP server 白名单需同步放开（与 Guest 侧独立）。\n\n以上为方案清单，未做任何修改。确认设计点后我再实施。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
