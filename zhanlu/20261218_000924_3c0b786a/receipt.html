@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 后台任务回执 20261217_235845_f4cb61</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 后台任务回执 20261217_235845_f4cb61</h1><div class="meta">生成时间：2026-12-18 00:09:24 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"⏱ 后台任务已完成\n任务号: 20261217_235845_f4cb61\n原始指令: powershell当前没有开放，如果要加入需要改动哪些，最好是最小改动，给出改动范围，再调用codebuddy和codex和opencode审核一\n…(已截断)\n\n我先核实当前 `process.run` 的程序白名单、参数校验与 Windows 程序解析实现，据此给出最小改动范围，再交三方审核。实现事实已核实。形成最小改动方案后，交三方旁路审核（只读，不修改代码）。审核期间，核对 Windows 非 cmd 程序的命令行转义实现，评估 `-Command` 语义。转义机制与 PowerShell 的 CommandLineToArgvW 解析兼容。等待三方审核结论。审核响应持续缓慢，先交付经代码核实的最小改动范围与当前审核状态。\n\n## 一、最小改动范围（经现有实现逐项核对）\n\n### 代码（3 个文件）\n\n**1. `executors/process/CProcessExecutor.cpp`（主服务）**\n- `PROGRAM_PERMITS` 增加 `\"powershell\"`\n- `shell` 判定增加 `programId == \"powershell\"` → `userSession=true`（仅登录用户会话执行），服务侧 `launch && shell` 继续拒绝本地误派\n\n**2. `processor_tool/handler/process/CProcessHandler.cpp`（用户会话，实际执行处）**\n- `ResolveExecutable` 白名单增加 `powershell`\n- `ValidArguments` 增加 `powershell` 形式：首项必须为 `-Command`，且 `argv[1]`（命令正文）非空\n- `BuildSpec` 对 `powershell` 在 argv 前**固定注入 `-NoLogo -NoProfile -NonInteractive`**（服务端决定，调用者不可控，防 profile 副作用与交互挂起）\n\n**3. `platforms/win/CtpControlledProcess.cpp`（系统抽象）**\n- `ResolveSystemProgram` 对 `powershell` 增加专用路径 `GetSystemDirectoryW()\\WindowsPowerShell\\v1.0\\powershell.exe`（当前仅查 `System32` 根目录，找不到 PowerShell，必须特判）\n\n### 文档（2 份）\n- `Guest_Tool_SDK接口说明文档（含MCP约束说明）.md`：`process.run` 的 `program_id` 增加 `powershell`、`-Command` 形式与注入开关说明\n- `Shell 与文件工具实现方案.md`：§2.2 程序表增加 `powershell`（Windows、用户进程、`-Command` 形式）\n\n### 测试\n- `test_guest_tool.cpp` 补 PowerShell 参数校验用例（`ValidArguments` 形式与 `BuildSpec` 注入断言）\n\n### 不改动\nCTP 线格式与 capability/action 编号（复用 `process.run`）、调度器/委托器、Linux 侧（`pwsh` 不在本期）、诊断程序白名单逻辑、进程树停止证明与输出读取逻辑。\n\n## 二、关键技术判断（供你决策参考）\n\n- **命令行语义**：现有 `QuoteArgument` 按 CRT 规则转义，PowerShell 经 `CommandLineToArgvW` 以同规则解析，**语义兼容，无需为 PowerShell 定制转义**；`-Command` 正文含空格时按单参数传递，管道/重定向由 PowerShell 解释\n- **ExecutionPolicy 无需注入**：`-Command` 执行命令表达式不受执行策略限制（仅 `.ps1` 脚本文件受限），故最小方案不含 `-ExecutionPolicy Bypass`\n- **输出编码**：沿用现有 UTF-8 优先 + 本地编码回退的 `DecodeText`，无需改动\n- **Linux 行为**：`ResolveSystemProgram(\"powershell\")` 在 `/usr/bin`、`/bin` 找不到时按现有拒绝路径返回错误（不引入新错误码）\n\n## 三、三方审核状态（如实）\n\n- **codex**（`moma/glm-5.3`）：审核超时，未产出正式报告\n- **codebuddy**（`glm-5.1`）：审核超时，未产出正式报告\n- **opencode**（`litellm/moma/glm-5.3`）：已读取 `CProcessHandler`、`CtpControlledProcess`、`CProcessExecutor`、`GuestToolRegistration` 等全部相关文件并持续分析中，最终结论尚未落盘（`Temp/zhanlu/oc-powershell-plan-review.md` 可后续查看）\n\n**未实施任何代码修改**。以上改动范围供你决策；若确认实施，我将按该范围修改并执行 win 编译与 GTest 验证。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
