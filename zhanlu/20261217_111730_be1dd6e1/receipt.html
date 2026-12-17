@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 11:17:30 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"全流程完成：测试验证分支已更新到最新主线、合入工作分支改动，win 编译通过并产出 MSI 安装包。\n\n## 一、分支更新与合并结果\n\n### ctp_common（`test/guest-tool-validation`）\nfetch 后确认远程主线 `origin/dev_cutt_4.0.0` = `208c5a3`，即本分支的合并基点——**已是最新库上代码**，无需合并；工作改动（`e64377a` + 镜像 `b8ad15b`/`1d7c5b2` + 合并提交 `2ea1321`）均已在分支上。\n\n### ctp_agent（`test/guest-tool-validation`）\n| 步骤 | 结果 |\n|---|---|\n| 合入最新主线 `origin/dev_cutt_4.0.0`（`fb6549b`，18 个提交：screen.snap_shot 执行器、explorer_notify 伴生守护、WebRTC 恒启用等） | 合并提交 **`89f3295`**，4 处冲突（模块 include/装配、registry、MainServiceModule、win/CtpProcessManager）均按\"保留双方\"解决 |\n| 合入工作分支 `feature/guest-tool-executor`（31 个提交） | 合并提交 **`2a7f778`**，38 个冲突文件全部解决 |\n| 在途未提交改动 | stash 保护后已完整恢复（能力独立发布 patch、`CPolicyGate.h`、SDK 文档），参与编译打包但**未入库** |\n\n**feature 合并的 38 处冲突解决要点**：\n- 29 个文件（guest_tool 模块、processor_tool、调度器/委托器、受控进程与路径抽象及平台实现、文档图）采用 feature 重构新版；test 基线独有的缓存记账下溢、终态业务结果、RDP 准入、无令牌会话拒绝等修复已逐项确认包含在 feature 演进中\n- 5 个文件（`CtpProcessManager.h`/linux/win、`MainServiceModule.cpp`、`main_service/CMakeLists.txt`）以 feature 为基，三方应用主线增量（伴生进程守护、WebRTC 恒启用），仅剩 2 处 include 冲突手工保留双方\n- **主线 screen.snap_shot 与新执行器体系接口不兼容**（旧 `Start` 返回 `bool` 且有 `plan.scope`），已做最小适配：`Start` 改返回 `Ctp::ErrCode`、删除 `scope` 引用、补 `Stop()` 空实现，并在 `GuestToolRegistration.cpp` 按集中登记方式注册 `(6,1)`（Schema 与期限沿用主线定义，桌面像素生产仍是主线原有的二期接入点，骨架行为不变）\n\n## 二、编译与打包\n\n- **win 编译**：`===== WIN BUILD ALL OK =====`（5 分 47 秒，0 错误）；`ctp-main-svc.exe`（11:14）、`ctp-usr-svc.exe`（11:10）重新链接，screen/登记/能力管理器源文件均参与编译；`ctp-config.exe` 无源变化保持有效\n- **MSI 打包**：`CTP AGENT MSI PACKAGING PROCESS COMPLETED SUCCESSFULLY`\n  - 产物：**`ctp_build\\package\\platforms\\win\\msi\\out\\CTPAgentDebug-4.0.0.0.msi`**（约 100.6 MB，11:16 产出，Debug 变体 `CtpAgentPeer.wxs`，与本次 Debug 构建匹配）\n  - WiX 仅 2 条既有 ICE03 CustomAction 字符串长度警告，不影响产出\n  - 安装验证命令：`msiexec /i \"...\\CTPAgentDebug-4.0.0.0.msi\" /qn /l*v install.log`\n\n## 三、边界说明\n\n- 当前工作区停留在 `test/guest-tool-validation`（`2a7f778`），**未推送任何分支**；Linux 未构建（本次仅 win 验证）\n- 未提交改动仍留在工作区：`CCtpCapabilityManager.cpp/.h` + `test_capability_manager.cpp`（能力独立发布修复）、`CPolicyGate.h`（排版）、SDK 文档（空行）；未跟踪的 V2.9 文档与 3 个 zip 未动\n- 子模块 `cutt_redirect_disk_driver` 指针已随合并与本地 `b96a568` 对齐，不再显示差异"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
