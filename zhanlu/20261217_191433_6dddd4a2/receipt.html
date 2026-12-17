@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 19:14:32 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"重组完成，你的未推送提交现已**连续落在新主线之后**，不再与他人提交交错。\n\n## 一、问题根因与解法\n\n此前的 merge 结构把主线历史编织进你的提交序列，导致 GitLens 中 guoshaozhe/qimingyang/jiangzihao 等他人提交与你的未推送提交**拓扑交错**（他们虽已推送，但显示上夹在你的工作中间）。本次改为**线性重放**：先对齐最新主线，再把有效未推送提交逐个重放到其上。\n\n## 二、最终历史结构\n\n**ctp_agent `feature/guest-tool-executor`**（34 个提交，全部在 `d3f7625` 之后）：\n```\nd3f7625  库上最新主线（他人提交全部在基线之下）\n  ├─ 12 个 feature 线提交（ebe4bee→67604ea 重放，系统抽象→File/Process→委托→审计→加固→文档）\n  ├─ 19 个镜像提交（3a7c143→f72ee62 重放，集中登记/Shell/工作区/错误码/测试骨架）\n  ├─ 04f1be8  公共能力按分类独立增量发布\n  ├─ 3eb5094  策略门控注释图与SDK文档排版\n  └─ 4d4d6ef  适配主线截屏执行器到集中登记执行器接口（独立主线适配提交）\n```\n- 剔除：2 个旧 merge（`89f3295`、`2a7f778`）与 21 个 test 平行重复提交（其独有修复已确认包含在 feature 演进中）\n- 重放中解决的冲突（`CGuestToolModule` 装配、Registry 注册、include 等）融入对应提交；主线截屏适配与残留对齐集中在 **`4d4d6ef`**，可单独审查\n\n**ctp_common `feature/guest-tool-executor`**（2 个提交）：\n```\n208c5a3  库上最新主线\n  ├─ 8f21e80  Tool RPC固定头对齐V4.2协议\n  └─ 0da94e1  集中定义 Guest Tool 能力和动作编号\n```\n- `b8ad15b` 与 `e64377a` 改动完全相同，重放时为空提交已跳过；旧 merge `2ea1321` 不再保留\n\n## 三、正确性硬保证\n\n- **两仓最终树与此前已验证的 merge 版逐字节一致**：`git diff backup/feature-merge-13abf56 HEAD` 与 `git diff backup/common-merge-490c792 HEAD` **均为空**——线性化没有引入任何内容差异\n- **win 编译通过**：`===== WIN BUILD ALL OK =====`（0 错误）\n- 备份分支保留：`backup/feature-merge-13abf56`、`backup/common-merge-490c792`（merge 结构）、`backup/feature-pre-refresh-5cd97f9`、`backup/common-pre-refresh-2ea1321`（原始 tip），未执行任何推送\n\n现在在 GitLens 中，你的 34+2 个未推送提交连续排列在库上最新代码之后，审查时可逐个提交查看，主线适配提交 `4d4d6ef` 单独呈现与主线截屏能力的接口适配取舍。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
