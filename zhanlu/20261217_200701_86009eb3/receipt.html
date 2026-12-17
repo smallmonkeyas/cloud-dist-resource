@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 20:07:01 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 直接回答\n\n**本轮日志里没有 sh/bash 的调用记录**，所以\"失败\"不是这份日志证实的；`record-1217` 全部 16 条 `Tool terminal reply` 中**没有一条 `error=5`**，9 次 process.run 的失败只有 `7341034`×4（18:09:36、18:09:49、18:45:45、18:46:00）和 `7341033`×1（18:10:15）。\n\n按代码，sh/bash 有**两条互斥的失败路径**，错误码不同——\"是不是没找到\"取决于你实际传参：\n\n## 路径 A：参数形态不符 → `7341033`，主服务就拒了（没到\"找文件\"这一步）\n\n`CProcessExecutor.cpp:92-111` `ValidateArguments`：\n\n```cpp\nif (programId == \"cmd\")  return argv.size() >= 2 && argv[0] == \"/c\" && !argv[1].empty();\nif (programId == \"sh\" || \"bash\") return argv.size() >= 2 && argv[0] == \"-c\" && !argv[1].empty();\n```\n\n在 Windows 上若沿用 cmd 习惯给 sh 传 `[\"/c\", \"...\"]`，或只传命令字符串（`argv` 为空/单元素），会在主服务 Plan 阶段返回 `ERR_TOOL_INVALID_ARGUMENT(7341033)`，**根本不派发用户会话**。用户侧 `CProcessHandler.cpp:57-68` 是同一套规则的第二道校验。\n\n## 路径 B：参数正确但找不到可执行文件 → `5`（ERR_NOT_FOUND）\n\n`CProcessHandler.cpp:118-122` → `ResolveExecutable(id)` 为空即 `ERR_NOT_FOUND`；而 Windows 解析器（`platforms/win/CtpControlledProcess.cpp:256-272`）：\n\n```cpp\nGetSystemDirectoryW(directory, MAX_PATH);        // 仅 C:\\Windows\\System32\nconst QFileInfo file(dir + \"/\" + name + \".exe\"); // 强制 .exe，不查 PATH\nreturn file.isFile() && file.isExecutable() && !file.isSymLink() ? canonical : \"\";\n```\n\nWindows 默认 `System32` 下**没有 `sh.exe` / `bash.exe`**（Git Bash / MSYS / Cygwin 的 sh 在 `Program Files\\Git\\usr\\bin` 等目录，不在 System32），所以返回空 → `ERR_NOT_FOUND(5)`。`cmd` 能成功正是因为 `System32\\cmd.exe` 存在。\n\n## 与 powershell 的区别\n\n| program_id | 拦截点 | status / error_code |\n|---|---|---|\n| `powershell` / `powershell.exe` | 主服务 Plan（白名单 `CProcessExecutor.cpp:54` 不含） | `5` / `7341034`，不进用户会话 |\n| `sh` / `bash`（参数正确） | 用户会话 `BuildSpec`（System32 无 sh.exe） | `5` / `5`，已派发用户会话 |\n| `sh` / `bash`（参数形态错） | 主服务 Plan（`ValidateArguments`） | `5` / `7341033`，不进用户会话 |\n\n白名单里有 sh/bash 是面向 Linux 的（`platforms/linux/CtpControlledProcess.cpp:216-232` 查 `/usr/bin`、`/bin`，那里 sh/bash 存在）；Windows 上实际只有 `cmd` 可用。\n\n## 怎么一次实测区分\n\n发 `program_id=\"sh\"`、`cwd=\".\"`、`argv=[\"-c\",\"echo hi\"]`：\n\n- 回 `error_code=5` → 路径 B，确认是\"没找到可执行文件\"；\n- 回 `error_code=7341033` → 路径 A，是传参形态问题；\n- 主服务日志看 `Tool terminal reply: ... status=5 error=<码>`；同时看 usr-svc 的 `Processor 'toolProcessor': processed=N` 是否 +1（+1 = 进了用户会话 = 路径 B；不增 = 路径 A）。\n\n另外可在 guest 上直接确认：`dir %SystemRoot%\\System32\\sh.exe`、`dir %SystemRoot%\\System32\\bash.exe`（预期\"找不到文件\"）。\n\n注：18:10:15 那次 `7341033` 是本轮唯一的参数类失败，可能就是 sh/bash 传参形态问题，但日志不记录 args（`CGuestToolModule.cpp:482-485` 只记 request_id/capability/action/payload 长度），无法从现有日志回溯。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
