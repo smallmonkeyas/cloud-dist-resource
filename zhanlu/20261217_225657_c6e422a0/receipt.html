@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【群指令回执】追问 以文档为准，修改代码，然后调用codex旁路审核</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>【群指令回执】追问 以文档为准，修改代码，然后调用codex旁路审核</h1><div class="meta">生成时间：2026-12-17 22:56:57 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"（追问会话: 了解项目与工作区 ｜ SF75203 ｜ 沿用 code / kimi-k3.1-pro）\n按\"以文档为准\"落实两类契约变更：JSON 二态标志统一 int（0/1）（外部 Tool RPC + 内部 IPC + Schema + 请求校验）、`query_kind` 仅允许 1/2。先全面盘点生产与消费点，避免遗漏。字段点已盘清。读取需精确修改的上下文段落。开始按文档落实二态 int 契约。先改主服务登记与执行器、调度器。刚才的代码编辑操作被拒绝，**当前未对任何文件做修改**。我已核对完文档与代码的差异点并备好修改方案，是否继续由你决定。\n\n## 待落实的契约变更（以文档为准）\n\n### 1. JSON 二态标志统一 int（0/1）\n\n**外部 Tool RPC**：\n- `GuestToolRegistration.cpp`：`BooleanSchema()` → `TwoStateSchema()`（integer 0/1），涉及 `eof`、`overwrite`\n- `CProcessExecutor.cpp`：`output_complete`（442 行字面量、521 行 bool 输出）\n- `CToolScheduler.cpp`：输出分页 `eof`/`truncated`（1055-1056）、`output_complete` 读取（961 行）\n- `CProcessHandler.cpp`：`output_complete`（320/377）、`started`（247）\n- `CFileHandler.cpp`：`eof`（125）、`overwrite` 请求严格校验与解析（129-145）、`started`（110/141）\n\n**内部 IPC（ServiceBus）**：\n- `CToolSessionDelegate.cpp`：`target_session.valid/active`（270-271）、`not_started`（497/508）、`started`（546，要求 started=1）、`stopped`/`side_effect_unknown`（614-655）、`output_dropped`（669）\n- `CToolProcess.cpp`：`valid/active` 严格校验（81-90）、`not_started`（148/419/603）、`started`（521）、`stopped`/`side_effect_unknown`（570-571/693/721）\n\n改法统一为：序列化 `cond ? 1 : 0`；解析仅接受 `isDouble() && (toInt()==0 || toInt()==1)`，拒绝布尔/字符串/null/其他数值，C++ 内部仍用 bool。\n\n### 2. `query_kind` 仅允许 1/2\n\n删除 `CToolScheduler.cpp:834-842` 的 `kind == 3`（`eof` + `artifact_ref`）分支，其他取值按 `ERR_TOOL_INVALID_ARGUMENT(7341033)` 拒绝。\n\n### 3. 后续验证（待执行）\n\nwin 编译 + GTest（含 `test_guest_tool.cpp` 中 bool 断言的同步适配）+ Codex 旁路审核。\n\n请告知是继续按此方案修改，还是调整范围（例如仅改外部 Tool RPC、保留内部 IPC bool），或暂停本次代码变更。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
