@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 20:34:31 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已调用 Codex（`moma/glm-5.3`）做旁路审核，**未修改任何代码**。目前有两份通过完整性校验的报告；Guest Tool 全模块及用户侧 Shell/File 两份大范围审核因超时未产出正式报告，不能据此宣称完成全面覆盖。\n\n## 一、合入正确性结论\n\n当前两仓线性重放后的代码与此前已验证的 merge 版本树对比均为空，且 Windows 编译通过；`4d4d6ef` 的截屏执行器接口适配、`screen.snap_shot` 集中登记、能力管理器两参数调用点已回核，**未发现明确的合入阻断问题**。\n\n需要区分：这是当前代码状态核验结果，不等于 Codex 已完成全量审查。\n\n## 二、Codex 能力管理器审核\n\n报告：`C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\codex-capability-manager-review.md`  \n证据：真实读取源码、快照与源目录均未变化，`returncode=0`、`turn_failed=false`。\n\n**未发现可确认的实现缺陷**，但提示以下风险/边界：\n\n1. **中：`Reset()` 部分写入失败会留下半重置持久化状态。**  \n   `CCtpCapabilityManager.cpp:91-100` 逐分类写入 `[]`，中途失败不回滚已成功分类；`s_ready=false` 能阻断管理器读写，但其他直接读配置或崩溃后的落盘状态仍可能不一致。契约目前要求“读写失败、成功重试后恢复”，不是持久层三分类原子事务，暂列人工确认项。\n\n2. **低：历史合法但未排序的数组会触发一次规范化写入。**  \n   `Publish()` 排序后与 `current` 比较；旧配置若未排序，即使名称集合完全相同，也会写一次。若将“重复发布不写入”严格适用于历史非规范存储，需要明确该行为定义。\n\n3. **低：名称仅拒绝全空白，未拒绝或归一化首尾空白。**  \n   `\"clipboard\"` 与 `\" clipboard \"` 会作为不同能力保存。冻结契约只明确“非空白名称”，是否要求精确标识符需人工确认。\n\n## 三、Codex Windows 打包审核\n\n报告：`C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\codex-win-runtime-pack-review.md`\n\n### 已确认问题\n\n1. **高：Debug 模式 `opus.dll` 手工预置逻辑不可达。**  \n   `win_runtime_pack.ps1:76` 先删除 `runtime-pack`，`160-164` 又强制要求第三方 `Debug\\opus.dll` 存在，导致 `221-228` 的手工补齐提示分支永远到不了。若第三方 Debug opus 缺失，打包直接失败。\n\n2. **中：旧 `runtime-pack` 删除失败被静默忽略。**  \n   `win_runtime_pack.ps1:75-79` 使用 `-ErrorAction SilentlyContinue`，目录删除失败时可能新旧 DLL 混合，后续 MSI harvest 将旧文件一起打入。\n\n3. **中：`extra_deps\\win` 文件可无提示覆盖正式运行时。**  \n   `win_runtime_pack.ps1:199-213` 只做目录级 overlap 警告，根目录同名 DLL 会 `Copy-Item -Force` 覆盖，存在 ABI/版本不匹配风险。\n\n### 主要风险项\n\n- 缺少递归 PE 依赖闭包校验，第三方 DLL、Qt 插件、CRT 的传递依赖遗漏无法由脚本自身发现。\n- Release CRT 从 `System32` 复制，需防范 32 位 PowerShell 重定向及版本来源不一致。\n- Debug 构建可回退到 Release `fdbus.dll`，存在 CRT ABI 风险。\n- CRT 文件列表硬编码，未按实际导入表生成。\n\n这些问题属于打包脚本风险，**不代表当前 Release MSI 已证实存在除此前 `minizip.dll` 外的其他缺件**；此前主服务及其特有 DLL 已用 `dumpbin` 做过依赖核验，仍需以干净机器安装结果作最终确认。\n\n## 四、未完成审核范围\n\n以下 Codex 调用超时，未生成正式报告：\n\n- `guest_tool_module` 全模块审核；\n- `processor_tool` 用户侧 Shell/File 处理器审核；\n- 截屏登记补充审核。\n\n因此目前不能排除这些范围内的问题。按你的要求，本次只汇报，不修复。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
