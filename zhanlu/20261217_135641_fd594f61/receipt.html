@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 13:56:41 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"依赖核验通过：Release `ctp-config.exe` 仅依赖随包携带的 `MSVCP140/VCRUNTIME140` 与 Win10+ 系统自带的 `api-ms-win-crt-*`（Release UCRT），**无任何 Debug CRT 依赖**。部署异常已定位并解决，审核与重新打包结果如下。\n\n## 一、部署异常根因\n\n弹窗 `找不到 ucrtbased.dll` 的直接原因：**Debug 包的 runtime-pack 里根本没有 `ucrtbased.dll`**（已核实：7 个 msvcp/vcruntime Debug DLL 都在，唯独缺它）。更深层原因：`ucrtbased.dll` 等 Debug CRT 属**不可再发行组件**，只有随包自包含才能在没有 VS 的机器上运行，而打包链在收集它时静默失败了。\n\n## 二、ctp_build 打包流程审核（三档定性）\n\n### 阻断 1：`win_runtime_pack.ps1:134-136` 硬编码路径 + 静默跳过（本次坏包直接成因）\n\n```powershell\n$ucrtbased = \"D:\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\ucrtbase.dll\"   # 死变量且文件名写错(应为 ucrtbased)\n$ucrtbasedDbg = Get-ChildItem -Recurse \"D:\\Windows Kits\\10\\bin\" -Filter \"ucrtbased.dll\" ... \nif ($ucrtbasedDbg) { Copy-Item ... }   # ← 找不到就静默跳过，无警告不失败\n```\n\n- SDK 路径硬编码 `D:\\Windows Kits\\10\\bin`，本机实际在 `C:\\Program Files (x86)\\Windows Kits\\10\\bin`\n- 同函数其他依赖（Qt、msvcp140d、curl 等）缺失都是红字 `exit 1`，**唯独 ucrtbased 是 best-effort 静默跳过**——行为不一致导致坏包流出\n\n### 阻断 2：`build_msi.ps1` 改为 heat 全量收集后，文件级契约预检消失\n\n新版以\"payload 目录即契约\"（`build_msi.ps1:74`），不再有旧版 `$required` 文件清单逐一核验，缺件不会被拦截。README 仍承诺\"预检会红字拦住缺件，不会静默出坏包\"——**该保障已不存在**，本次正是经此缺口流出。\n\n### 需整改：当前构建机不具备 Debug 自包含包的制作条件\n\n全机搜索 `C:\\Program Files (x86)\\Windows Kits` 与 `D:\\VS2022BT` **均无 `ucrtbased.dll`**（它随 Windows SDK 的 Debugging Tools 组件分发，本机未装）。即使修好运存路径，本机也收集不到该文件。`CtpAgentPeer.wxs` 定位是\"内测/队友机\"变体，本就不适合作为生产部署包。\n\n### 提示：README 与实现脱节\n\n旧文\"29 文件手检契约\"\"Peer 变体不带 ctp-config.exe\"均已过时——现行 `build_targets.ps1` 强制 `BUILD_CONFIG_TOOL=ON`，Debug 包也带 `ctp-config.exe` 并在安装时经 `install_config.cmd` 调用写版本台账（即弹窗来源）。\n\n## 三、已交付可用的 Release 部署包\n\n- **Release 全量构建**：`===== WIN RELEASE BUILD ALL OK =====`（6 分 33 秒，0 错误，独立 cache 不影响 Debug 产物）\n- **Release MSI**：`ctp_build\\package\\platforms\\win\\msi\\out\\**CTPAgent-4.0.0.0.msi**`（约 89.5 MB，13:54 产出，已覆盖 12 日旧包）\n- runtime-pack 含全部 Release CRT（`msvcp140*`/`vcruntime140*` 共 7 个），`ctp-config.exe` 依赖经 dumpbin 核验无 Debug CRT\n\n**目标机操作建议**：先卸载有问题的 Debug 包（`msiexec /x \"CTPAgentDebug-4.0.0.0.msi\" /qn`，两者 UpgradeCode 独立，避免服务并存冲突），再执行：\n\n```\nmsiexec /i \"CTPAgent-4.0.0.0.msi\" /qn /l*v install.log\n```\n\n## 四、打包链修复建议（待你确认后实施）\n\n1. `win_runtime_pack.ps1`：ucrtbased 改为从 `ProgramFiles(x86)\\Windows Kits\\10`（含 `Debuggers\\x64`）自动探测，**缺失即红字 exit 1**，与其他依赖同一严格度；清理 `$ucrtbased` 死变量\n2. `build_msi.ps1`：在 heat 收集后恢复关键运行时清单断言（5 个核心 exe + CRT 集 + Qt 插件 `platforms/qwindows(d).dll` + `sqldrivers/qsqlite(d).dll`），缺件拦截\n3. README 同步现行契约（heat 全收集 + 关键清单断言、Peer 含 ctp-config、Peer 仅限有 Debug CRT 来源的内测机）\n4. 若确需 Debug 包：本机补装 Windows SDK Debugging Tools 组件，或将 Peer 变体限定为开发机自测用途"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
