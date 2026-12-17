@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 15:37:09 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"公共能力管理修复已全部完成并通过编译与 GTest 验证。按要求输出完整结果。\n\n## 1. Git 基线与适配方式\n\n- 分支：`test/guest-tool-validation`（`2a7f778`，含最新主线 `fb6549b` 与 feature 全部 31 提交），工作区原有 Independent patch 等在途改动，**未提交、未推送**\n- **适配方式：按冻结契约手工适配，未直接 `git apply`**。当前源码是\"feature 三参数 Publish + 贡献表\"且已应用 Independent patch（Reset 已为 `\"[]\"`），与 Incremental patch 的原始快照基线不同；逐段对齐契约目标态，保留本地文件编码与工程风格，未使用 `--reject` 或强制覆盖\n\n## 2. 修改清单与全仓调用点检查\n\n| 文件 | 关键差异 |\n|---|---|\n| `CCtpCapabilityManager.cpp` | 移除 `QMap` 贡献表与 `<utility>`；`CategoryState`→`constexpr CategoryInfo`；新增 `ReadCategoryArray()` 统一读取校验（空串/缺失/非法 JSON/非数组/非法成员一律异常）；`Publish` 改两参数：锁内读快照→空列表无操作返回 true→合并去重 `Qt::CaseSensitive` 排序→同集幂等不写入→`SetStringValue` 原样返回；`Reset` 保持写 `\"[]\"`、任一失败 `s_ready=false`；`ReadCapabilities` 复用 `ReadCategoryArray`，失败 `ERR_IO_ERROR` 且 `out` 为空对象 |\n| `CCtpCapabilityManager.h` | 接口注释同步新契约；`Publish` 签名去 publisher，无三参数重载、无撤回接口 |\n| `CGuestToolModule.cpp` | 发布改两参数 `Publish(Tool, m_registry->ListSupported())`；删除 `Cleanup()` 中撤回逻辑，保留\"静态能力声明在整个主服务启动周期内有效\"注释 |\n| `tests/gtest_tests/main_service/test_capability_manager.cpp` | 按契约重写为 6 用例（见测试结果） |\n\n**全仓调用点核查结论**：\n- `Publish` 仅 `CGuestToolModule.cpp` 两处（已适配）；`Reset` 仅 `CCtpCoreManager.cpp:89`（Start 最前、ServiceBus 与模块加载之前，无需改动）；`ReadCapabilities` 仅 `CCtpWebRTCTransport.cpp:1262`（HandleOffer：成功即放入 answer，失败降级为空能力对象继续建链，合法空数组不阻断，符合契约）\n- **无残留三参数调用、无 `WriteCategory` 旧接口、无业务模块绕过管理器直写 cap 三键**（`CFG_KEY_CAP_*` 仅管理器与 `ConfigDefines.h` 引用）\n- 已核查真实 `ConfigManager::SetValues` 具备 `m_lastGoodSnapshots` 最近成功快照机制，写入失败保留旧成功值，与契约一致\n\n## 3. 编译与测试结果\n\n**生产编译（Windows，VS2022 + Qt 6.12.1，ctp_common→ctp_agent）**：\n- Debug：`===== WIN BUILD ALL OK =====`（0 错误）\n- Release：`===== WIN RELEASE BUILD ALL OK =====`（0 错误）\n\n**GTest**：仓库官方 target 限 Linux + Qt5（`CMakeLists.txt:37`），本机无法直接构建。采用**树外 harness**（`Temp/gtest_capability/`，不改仓库任何文件）：源文件与官方 `ctp_main_service_gtests` 完全一致（7 个源 + 同一 fakes include 覆盖），链接 win 预编译 gtest/gmock + Qt6::Core。运行命令与真实结果：\n\n```\nctp_main_service_gtests.exe --gtest_color=no\n[==========] 18 tests from 2 test suites ran. (720 ms total)\n[  PASSED  ] 18 tests.\n```\n\n`CapabilityManagerTest` 6 用例全过：`ResetProvidesEmptySnapshot`（Reset 即三空数组）、`ToolOnlyAndIndependentPublish`（Tool 独立发布、Screen 增量并集、Reset 归空）、`IncrementalMergeDedupAndNoWithdrawal`（增量去重、重复/空列表写失败注入下仍成功）、`PublishException`（非法参数/非法分类/写失败保留旧值/Reset 部分失败关闭读写并重试恢复）、`InvalidStorageStillFails`（6 种异常存储 + 缺失键均 `ERR_IO_ERROR` 且 `Publish` 不静默修复）、`PublishMultithread`（200 次并发增量全部完整无重复，515ms）。相关回归 `GuestToolTest` 12 用例同步全过。\n\n**未验证项**：Linux 构建与官方 target 运行（本机无 Docker）；File/Shell 单独发布后的 SDP 快照实机联调（win 为 STUB 构建，无真实 VDI 会话，信令代码路径已静态核查符合契约）。\n\n## 4. 最终差异\n\n```\n .../Guest_Tool_SDK接口说明文档（含MCP约束说明）.md |   1 +   ← 既有在途（空行）\n CCtpCapabilityManager.cpp                          | 113 +++---\n CCtpCapabilityManager.h                            |  17 +-\n CGuestToolModule.cpp                               |   8 +-\n capability/CPolicyGate.h                           |   2 +-   ← 既有在途（注释图对齐）\n test_capability_manager.cpp                        | 129 ++++++---\n 6 files changed, 175 insertions(+), 95 deletions(-)\n```\n\n`git diff HEAD --check` 无空白问题。全部改动保留工作区未提交（SDK 文档与 `CPolicyGate.h` 为此前在途改动，非本次修复内容）。\n\n## 5. 设计冲突与人工决策事项\n\n无。本地不存在运行期热卸载撤回静态能力的机制，`Cleanup` 撤回已按契约移除；未新增公共接口、未改其他业务逻辑、未改 Tool RPC 固定头与 File/Shell/截图实现。项目记忆中的能力契约记录已同步为本次冻结口径。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
