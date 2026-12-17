@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 20:55:56 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 结论确认：与代码完全吻合\n\nMCP 观察到的三组结果都能在代码中精确定位：\n\n| program_id | 实测 | 代码位置 | 拦截点 |\n|---|---|---|---|\n| `sh` / `bash` | `error_code=5` + `process_plan_rejected` | `CProcessHandler.cpp:118-122` → `ERR_NOT_FOUND`；`Failure(..., \"process_plan_rejected\")` | **用户会话**（已派发） |\n| `sh.exe` / `powershell` / `powershell.exe` | `7341034` | `CProcessExecutor.cpp:170-175`（`PROGRAM_PERMITS` 精确字符串匹配） | **主服务 Plan**（未派发） |\n\n`sh`/`bash` 定位失败的终点在 `platforms/win/CtpControlledProcess.cpp:256-272`：`GetSystemDirectoryW()` + `<name>.exe`，只认 `C:\\Windows\\System32\\sh.exe` / `bash.exe`，不查 PATH；Windows 系统目录没有这两个文件 → 返回空 → `BuildSpec` 判 `ERR_NOT_FOUND`。\n\n## 一个可作为判据的细节\n\n`termination_reason` 的取值能区分拦截点，你这次拿到的是 `process_plan_rejected`：\n\n- `process_plan_rejected` → 用户会话 Handler 侧（`CProcessHandler.cpp` 的 `Failure()`）→ **请求确实派发到了 user_session**；\n- `plan_rejected` → 主服务本地 Worker（`CProcessExecutor.cpp:588`，仅本地诊断程序路径）；\n- 主服务 Plan 阶段拒绝（`CToolScheduler::DispatchTask` 中 `plan.errorCode != OK`）→ `record.result` 为空，**不会带 `termination_reason`**。\n\n所以 `process_plan_rejected` 这一项本身就排除了\"主服务侧参数/白名单拒绝\"，确认是**用户会话里解析不到可执行文件**——即你判断的\"平台不匹配\"成立。\n\n## 两点补充\n\n1. **message 文案来源**：`\"Program, file or directory not found\"` 来自 `CToolProcess.cpp:135`（用户侧 `AddError`）与 `CToolMessageParser.cpp:301`（主服务 `ToolErrorText`），两处文案一致，因此单看 message 无法区分拦截点，要看 `termination_reason`。\n\n2. **文档引用需注意**：MCP 引用的\"434 / 644 / 679 行\"在当前工作区的三份 Guest Tool 文档中都对不上——现役 `Guest Tool Executor 设计文档.md` 的 434/644/679 行分别是 `end` / `Peripheral` / mermaid 起始，`Guest_Tool_Executor_V2.9.md` 也非该内容；`进程执行详细设计文档.md` 只有 630 行。说明它依据的是另一份文档副本（MCP 侧或 `docs.zip` / `ctp_agent_docs_V4.2.zip` 中的版本）。结论本身不受影响（代码是唯一事实源），但如果要把这条写进验收记录，建议改引代码位置：`CProcessHandler.cpp:48-55,118-122` + `platforms/win/CtpControlledProcess.cpp:256-272`。\n\n另：本机 `verify/record-1217/logs-guest` 仍是 18:57 的日志，未包含这轮 sh/bash 实测，guest 侧日志暂无法复核；以上为代码路径核对结果。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
