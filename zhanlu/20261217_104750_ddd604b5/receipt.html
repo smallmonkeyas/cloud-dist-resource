@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 10:47:50 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"修复已按指定 patch 完成并通过 win 编译验证。\n\n## 修复内容（`CTP_Capability_Independent_Publish.patch`，已干净应用）\n\n**根因**：镜像分支 `Reset()` 把三分类写为空串，而 `ReadCapabilities()` 把空串判为失败，导致任何分类未发布就整体 `ERR_IO_ERROR`——即\"全分类发布后才交付快照\"。\n\n**修复**（3 个文件，+61/-14）：\n\n| 文件 | 改动 |\n|---|---|\n| `CCtpCapabilityManager.cpp` | `Reset()` 三分类写 `\"[]\"`（合法空数组）替代空串；`ReadCapabilities()` 空串分支注释改为\"Reset 已初始化为合法空数组；空串或缺失属于配置异常\" |\n| `CCtpCapabilityManager.h` | `Reset()`/`ReadCapabilities()` 契约注释同步：未发布分类为 `[]`，不阻塞其他分类 |\n| `tests/gtest_tests/main_service/test_capability_manager.cpp` | SetUp 移除预发布；新增 `ResetProvidesEmptySnapshot`（Reset 后即可读三空数组）、`ToolOnlyAndIndependentPublish`（只发 Tool 时 media/peripheral 为 `[]`，逐类发布互不影响，Reset 后归空）、`InvalidStorageStillFails`（空串/`{}`/`[1]`/重复名/坏 JSON/缺失键均 `ERR_IO_ERROR` 且 out 置空） |\n\n## 修复后的实际契约\n\n- **正常路径**：Reset 成功后即可读取，`ERR_OK` + 固定 `tool/media/peripheral` 三分类完整快照；只发布 Tool 时 → `tool=[已发布名单]`，`media=[]`，`peripheral=[]`，SDP 协商不再被未发布分类阻塞\n- **异常路径**：`Reset` 未成功（`!s_ready`）、配置缺失键、空串、非法 JSON/非数组/空名/重复名 → `ERR_IO_ERROR` 且 out 置空，不交付部分快照\n- `Publish()` 按发布者汇总、整组读写共用 `s_mutex` 的并发契约不变\n\n## 验证结果\n\n- **win 编译通过**：`===== WIN BUILD ALL OK =====`（49.85s 增量），`CCtpCapabilityManager.cpp` 已重编，`ctp-main-svc.exe` 于 09:46 重新链接，0 错误\n- **测试未运行**：win 构建 `CTP_AGENT_BUILD_TESTS=OFF`，更新的 `test_capability_manager.cpp` 未参与编译执行，建议在 Linux 构建环境跑 GTest 确认 3 个新用例通过\n- 既有在途改动（`CPolicyGate.h`、SDK 文档、子模块指针）未受影响；本次修复与其他改动一样**保留在工作区未提交**，供你按提交规范整理\n- 项目记忆中的 `capability_read_result_contract` 已按新契约更正（旧\"空串/缺失返回空数组\"口径作废：空串/缺失属配置异常，未发布空能力由 Reset 写入的 `[]` 表达）"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
