@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-17 17:34:31 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"两仓已切到 `feature/guest-tool-executor`（与 test 分支同点）。未推送提交总结如下。\n\n## 一、分支与远程状态\n\n| 仓库 | 本地 HEAD | 主线上游 | 未推送数（相对主线） | 远程工作分支 |\n|---|---|---|---|---|\n| ctp_agent | `5cd97f9` | `origin/dev_cutt_4.0.0`（`fb6549b`） | **56** | `origin/feature/guest-tool-executor` = `2f2e380`，与本地**已分叉**（本地 +192 / 远程 +1） |\n| ctp_common | `2ea1321` | `origin/dev_cutt_4.0.0`（`208c5a3`） | **4** | 远程无此分支 |\n\n⚠️ **推送风险提示**：agent 的远程 `feature/guest-tool-executor` 已被更新到 `2f2e380`（旧架构的\"Guest Tool Module接入Tool RPC消息处理\"提交），与本地历史不同线，**直接 push 会被非快进拒绝**，上库前需先确定与该远程分支的整合或替换策略。\n\n## 二、ctp_agent 未推送 56 个提交（按内容分组）\n\n### A. Guest Tool 主体链路（12 个，feature 线）\n| 提交 | 内容 |\n|---|---|\n| `ebe4bee` | 受控工作区文件读写系统抽象 |\n| `0c72881` | 受控进程树与双路输出系统抽象 |\n| `eadf523` | 用户会话委托器（ServiceBus kToolExecute/kToolResult） |\n| `a6d2fcd` | File 执行器全链路 |\n| `bff9d65` | Process 受控执行与输出分页 |\n| `fa29315` | 用户委托主控链路（匿名内存视图取消、target_session 绑定、双队列） |\n| `745e757` | 审计事件适配（decision/before_dispatch 等，空实现注入点） |\n| `35ac72d` | 会话/调度/停止证明审核整改（缓存记账防下溢、RDP 准入、task.query 终态业务结果） |\n| `e9a9a6c` | 公共能力架构图更新 |\n| `d6363f4` | 逐批复核加固（委托失败不回落服务身份、IO 错误处理） |\n| `67604ea` | 核心流程注释与 ASCII 图示 |\n\n### B. 镜像合入的后续 19 个（`3a7c143`→`f72ee62`）\n调度与会话委托重构（执行器 Start 移交会话委托）、工具集中登记（`GuestToolRegistration` + 静态路由表）、通用 Shell 执行与系统错误回传、双进程接入样例、按发布者汇总能力（**本次已被增量发布契约取代**）、统一登录用户工作区、保留执行现场错误、迟到停止证明校验与输出交付收敛、GTest 骨架、设计/SDK 文档归位。\n\n### C. test 平行历史 21 个（`6bc833e`→`a5f55c5`）\n与 A/B 大量**同内容不同 hash** 的平行提交（合并 test 验证分支时带入），外加 test 独有修复（缓存记账下溢、进程工作目录规范化误拒、无用户令牌会话拒绝等）——其语义已确认包含在 feature 演进中。**实际独立工作量 ≠56 项，上库前建议做历史整理去重**。\n\n### D. 合并与本次修复（4 个）\n- `89f3295`：合入最新主线 `fb6549b`（screen.snap_shot 执行器及接口适配、explorer_notify 伴生守护、WebRTC 恒启用）\n- `2a7f778`：feature 合入 test 验证分支（38 处冲突解决）\n- `232e28c`：**公共能力按分类独立增量发布**（两参数 Publish、Reset 写 `[]`、Cleanup 不撤回、6 项 GTest）\n- `5cd97f9`：策略门控注释图与 SDK 文档排版\n\n## 三、ctp_common 未推送 4 个提交\n\n| 提交 | 内容 |\n|---|---|\n| `e64377a` | Tool RPC 固定头对齐 V4.2 协议 |\n| `b8ad15b` | 更新 Tool RPC 固定头 |\n| `1d7c5b2` | 集中定义 Guest Tool 能力编号（TASK/FILE/PROCESS）与动作编号 |\n| `2ea1321` | 上述分支的合并提交（冲突仅 `enums.h`，已验证无丢行） |\n\n两仓工作区当前仅有未跟踪文件（V2.9 文档与 3 个 zip），`ctp_build` 中 `win_runtime_pack.ps1` 的两处打包修复（minizip 补名、Debug UCRT 探测）**尚未提交**，需要时可单独整理提交。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
