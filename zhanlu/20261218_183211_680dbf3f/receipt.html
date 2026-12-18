@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 18:32:10 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已完成拆分。\n\n## B23 文档批次（`3ca62d5`）只含 34 个文件\n\n**三个 md**\n- `docs/design/guest_tool/Guest_Tool_SDK接口说明文档（含MCP约束说明）.md`\n- `docs/design/guest_tool/Guest Tool Executor 设计文档.md`\n- `docs/design/guest_tool/Guest Tool 新能力接入示例.md`\n\n**对应图纸 31 个**（三个文档实际引用的 17 组，png/svg 成对，无 png 的仅 svg）\n`01_architecture`、`01a_capability_arch`、`02_deployment`、`03_modules`、`04_screen`、`05_file`、`06_classes`、`06a_capability_sdp`、`07_protocol`、`07a_channel_mapping`、`07b_uplink`、`07c_downlink`、`08_scheduler`、`09_threads`、`10_concurrent`、`11_lifecycle`、`12_process`\n\nmessage 已同步收窄：\n\n```\n[V4.0.0] docs: 同步 Guest Tool SDK、设计与接入示例文档及图纸\n\nCode Source From: Other\nAI Co-author: Zhanlu\nDescription:\n1、同步 SDK 接口说明、执行器设计文档与新能力接入示例\n2、统一二态标志、任务查询、Screen 截图工具与报文长度示例的契约描述\n3、更新三个文档引用的架构、模块、时序图纸与图源\n\nAdd #CMSSPD20210010-63 【4.0.0】Agent Workspace Agent侧公共协商和工具集\n```\n\n## 暂存区保留 37 个文件（未提交）\n\n| 类别 | 数量 | 内容 |\n|---|---:|---|\n| 其它文档 | 5 | `CTP公共能力协商接入说明（音视频与外设）` .docx/.md、`Guest Tool 未推送提交审查与整理方案.md`、`Guest_Tool_SDK接口说明文档（含MCP约束说明）.docx`、`Shell 与文件工具实现方案.md` |\n| 其它图纸 | 30 | `sf_01_arch` ~ `sf_15_cancel_seq`（png/svg 成对） |\n| 代码 | 2 | `CPolicyGate.h` 修改、`CDesktopExampleExecutor.h` 删除 |\n\n## 校验\n\n- 提交总数仍为 24（B23 `3ca62d5`、B24 `266ac90`）\n- **完整性**：HEAD + 暂存区 与原树 `945ba2f` 对比，差异仅 46 行注释（`CCtpCapabilityManager.cpp` +9、`CProcessExecutor.cpp` +19、`CProcessHandler.cpp` +18），代码与文档内容零丢失\n- 10 项未跟踪文件未被卷入暂存区\n- 备份分支：`backup/b23-split-20261218`（拆分前 `76e846c`）\n\n暂存区的 37 个文件需要你决定后续如何提交（可单独成批，或按需再拆）。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
