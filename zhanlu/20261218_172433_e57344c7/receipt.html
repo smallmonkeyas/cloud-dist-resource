@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 17:24:32 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"定位完成，根因在本地契约校验，不是云电脑侧配置问题。\n\n## 根因\n\n`7341033` 来自 `process.run` 的 argv 校验，powershell 与 hostname 都卡在同一处：\n\n**main_service** `src/services/main_service/modules/guest_tool_module/executors/process/CProcessExecutor.cpp:93-117`\n\n```cpp\nif (programId == \"cmd\")        return argv.size() >= 2 && argv[0] == \"/c\" && !argv[1].empty();\nif (programId == \"sh\"|\"bash\")  return argv.size() >= 2 && argv[0] == \"-c\" && !argv[1].empty();\nif (programId == \"powershell\") return argv.size() == 2 && argv[0] == \"-Command\" && !argv[1].empty();  // 恰好两项\nif (programId != \"ping\")       return argv.empty();   // hostname / whoami 必须空 argv\n```\n\n**user_session** `.../processor_tool/handler/process/CProcessHandler.cpp:58-74` 是同一套规则；`-NoLogo -NoProfile -NonInteractive` 由服务端固定注入（`CProcessHandler.cpp:177-195`），调用方不能自己传。\n\n对照复测的 9 组调用：\n\n| # | 调用 argv | 判定 |\n|---|---|---|\n| 1 | `[\"-NoProfile\",\"-Command\",...]` | 3 项，不满足 `size()==2` → 7341033 |\n| 2 | `[\"-c\", ...]` | `argv[0] != \"-Command\"` → 7341033 |\n| 3 | `[\"/c\", ...]` | 同上 → 7341033 |\n| 7/8 | `hostname` + `[\"hostname\"]` | 非空 argv，违反 `argv.empty()` → 7341033 |\n| 4/5/6 | `powershell.exe`/`pwsh`/不存在名 | 不在 `PROGRAM_PERMITS`（`CProcessExecutor.cpp:55`）→ 7341034，符合预期 |\n| 9 | `sh` | Windows 无该受控程序 → `ERR_NOT_FOUND`，符合预期 |\n\n`cmd` 能通，正是因为 `[\"/c\",\"print-hello.bat\"]` 满足契约。\n\n## 正确传参\n\n```json\n{\"program_id\":\"powershell\",\"cwd\":\".\",\"argv\":[\"-Command\",\"Set-Content -Path result.txt -Value 'hello scx'\"],\"wait\":true,\"deadlineMs\":30000}\n```\n\n```json\n{\"program_id\":\"hostname\",\"cwd\":\".\",\"argv\":[],\"wait\":true,\"deadlineMs\":30000}\n```\n\n`argv` 是必填数组，不能省略（`CProcessExecutor.cpp:216-220`：`!argvValue.isArray()` 直接 7341033），所以 hostname 必须传 `[]` 而不是不传。\n\n## 两个需要你确认的点\n\n1. **文档版本差异**：复测依据的 `V4.9_202612171711` 文档合集早于引入 PowerShell 的 `5a21424`（12-18），其中很可能写的是 `-c` 形式；当前分支的 `Guest_Tool_SDK接口说明文档（含MCP约束说明）.md:436` 已明确写「powershell 恰好两项 `[\"-Command\",\"完整命令正文\"]`（服务端固定注入 -NoLogo -NoProfile -NonInteractive）」，与代码一致。调用方按旧文档传参必然被拒。\n\n2. **云电脑侧是否含 `945ba2f`**：通过校验后，user_session 会把命令正文转 UTF-16LE 并以 `-EncodedCommand` 传递（`CProcessHandler.cpp:177-195`，即 `945ba2f`）。若云电脑上的 V4.9 包不含该提交，powershell 校验通过后仍可能出现中文/特殊字符编码问题。\n\n补充：若按上述正确 argv 重试仍是 7341033，则检查下发的 `args` 是否只含 `program_id`/`cwd`/`argv`/`env`——`CProcessExecutor.cpp:161-168` 对多余字段一律 7341033（`cmd` 能通说明当前链路未透传 `wait`/`deadlineMs`/`approval`，但值得一并核对）。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
