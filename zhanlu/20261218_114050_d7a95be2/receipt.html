@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 11:40:50 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"两轮审查都已返回，我核实了全部关键点。**先纠正我此前的一处错误结论**。\n\n## 重要纠正\n\n我此前报告的\"A 项：`output_complete` 文档声明对外但代码不透出\"**不成立**。核实 `CToolScheduler.cpp:960` 取出原始值后，`:1010-1012` 会重新插入：\n```cpp\n// 保留 output_complete 供首次回包、重放和终态查询使用\nrecord.result.insert(QStringLiteral(\"output_complete\"), outputComplete ? 1 : 0);\n```\n`SendTerminal`/`SendStoredResult`/`QueryOutput` 均基于 `record.result`，因此 **`output_complete` 确实以 int 0/1 对外返回，与 SDK 文档 5.2 一致**。只有 `output_dropped` 是取出后未再插入（`:961`），确实不对外。\n\n## 最终问题清单（合并去重）\n\n### 阻断 / 高\n\n| # | 问题 | 位置 | 触发条件与后果 |\n|---|---|---|---|\n| 1 | `screen.snap_shot` 骨架仍发布为能力 | `GuestToolRegistration.cpp:262`、`CScreenSnapShotExecutor.cpp:67-91` | 无条件登记并经 `ListSupported()` 发布；调用 100% 返回 `DENIED+7341036`。`process.run` 有 `IsAvailable()` 守卫，screen 无。**联调含截图即阻断** |\n| 2 | 能力读取失败仍回成功 answer + `capabilities:{}`，无错误码 9 | `CCtpWebRTCTransport.cpp:1261-1278` | 违反 SDK 文档 2.4\"失败走信令失败应答、不得伪造空数组\"；SDK 无法区分读取失败与旧端，失败分支永不触发 |\n| 3 | UNKNOWN 未取得停止证明 → workspace/额度永久占用 | `CToolScheduler.cpp:1325,1332,1203-1210`、`PruneExpiredTasks:1244` | `completedAtMs=0` 不被 TTL 回收，`Release` 被跳过，`m_runningTasks` 无兜底。1 个未证明的 file/shell 任务即可永久锁死全部文件与通用 shell；4 个占满全局额度。**长跑或异常累积后阻断** |\n| 4 | 启动失败后进程\"假活\" | `CMainService.h` `onStart()` | 未检查 `Start()` 返回值；`Reset`/`Publish`/模块初始化失败时进程仍进入事件循环，无监听端口且 systemd 不重启 |\n| 5 | 跨进程版本混布 → 回报静默丢弃、任务悬挂 | `CToolSessionDelegate.cpp:501-505,540-555,615-637`；`CToolScheduler.cpp:953-983` | 旧版 user_session 发 bool 被 `IsTwoState` 拒绝后 `return` 丢弃；非法 `output_complete` 被判为不完整 → 已成功任务改报 FAILED。**main_service 与 user_session 必须同版本** |\n\n### 中\n\n| # | 问题 | 位置 |\n|---|---|---|\n| 6 | `query_kind` 入口允许 1–3（含 `kind==3` 死分支），调度器只受理 1/2 → \"已受理却必然失败\" | `CGuestToolModule.cpp:95,117-120`；`GuestToolRegistration.cpp:139`；`CToolScheduler.cpp:814-837` |\n| 7 | 非 NORMAL 会话请求被静默丢弃，无日志无回包 | `CGuestToolModule.cpp:475-478` |\n| 8 | 启动窗口期返回合法空 tool 快照（信令在 `Publish` 前已开放） | `CCtpCoreManager.cpp:89→117→124` |\n| 9 | Stopping 期间仍可读旧快照（`DeInitialize` 不清 `m_webrtcTransports`，直到 `delete`） | `CCtpNetworkListener.cpp:283-310`；`CCtpCoreManager.cpp:451-470` |\n| 10 | 会话不可用状态映射与文档不符（Screen 返回 `status=6`，文档写 10/5） | `CScreenSnapShotExecutor.cpp:87-88` |\n| 11 | `output_dropped` 不对外，SDK 文档 5.2 仍列为可选 result 字段 | `CToolScheduler.cpp:961` |\n| 12 | 输出背压（事件队列 64 / 输出事件 32 满）→ 已成功任务降级 FAILED | `CToolSessionDelegate.cpp:605-608`；`CToolScheduler.cpp:969-972,998-1009` |\n\n### 低\n\n`file.write` Schema 上限组合超 24 KiB args 限制（path 4096 + content 22528 + 包装 > 24576）；`SubmitInvoke` replay 路径不检查控制队列容量（`:218-226`）；`TryAcquire` 失败留下 0 值 map 条目；`CToolProcess` cancel 在记录表满时静默丢弃（`:360-363`）；`PruneLocked` 不在 WorkerLoop 调用；`Stop()` 等待 `m_cancelIssued` 无超时；`CCtpCapabilityManager` 三入口无日志；`ConfigManager::SetValues` 无 `m_db` 保护（当前时序不可触发）；`artifact_ref` 残留（无执行器设置）；测试仅覆盖 `eof`，未覆盖 `overwrite` 与 IPC 二态字段。\n\n### 已确认无问题\n\n二态标志实现完整（`IsTwoState` 三处语义一致、所有产出点为 int、bool 被 `CPolicyGate` integer 分支拒绝）；`TryAcquire`/`Release` 计数对称且幂等；报文 32 KiB、`payload_length` 一致性、reserved 逐字节校验；入口 `accepting` + `IsActive` + 会话类型门控；结果按原 channel 定向回包并跳过已撤销通道；取消三条路径（排队/已派发/窗口期）正确；`Stop()` 顺序与回调 `weak_ptr` 无悬空；IPC Topic/Event 与字段白名单当前完全匹配；锁顺序无反转；`Reset`/`Publish`/`ReadCapabilities` 核心语义与文档一致且有 gtest 覆盖。\n\n## 建议处理顺序\n\n1. **发布前必须**：#1（screen 加可用性守卫或不登记）、#2（读取失败改走 `{\"type\":\"error\",\"code\":9}`）、#4（`onStart` 检查返回值）\n2. **发布前必须**：#3（为未证明 UNKNOWN 增加 TTL/上限兜底回收，避免永久锁死 workspace）\n3. **联调前澄清**：#5（同版本部署约束）、#6（Schema 与入口收敛为 1–2）、#8（启动窗口期需重新协商）\n4. **可观测性**：#7（补日志与明确拒绝回包）、管理器日志\n\n需要我针对其中某几项出具体修改方案吗？"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
