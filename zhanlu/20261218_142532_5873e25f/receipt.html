@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 14:25:31 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已在镜像仓库实测：显式指定可用，自动发现必失败（`fatal: not a git repository (or any of the parent directories): .git`）。原因是镜像真实路径为 UNC 网络盘 `\\\\vdisksvr\\:C\\cloud-exchange\\...`，git 在该路径下无法自动识别 `.git`。\n\n## 用法一：进入仓库目录，用相对路径（最简）\n\n```bash\ncd \"Z:/cloud-exchange/agentworkspace/ctp-mirrors-20261215/restored/ctp/ctp_server/ctp_agent\"\ngit --git-dir=.git --work-tree=. status\ngit --git-dir=.git --work-tree=. log --oneline -5\n```\n\n## 用法二：任意位置，用绝对路径\n\n```bash\nR=\"Z:/cloud-exchange/agentworkspace/ctp-mirrors-20261215/restored/ctp/ctp_server/ctp_agent\"\ngit --git-dir=\"$R/.git\" --work-tree=\"$R\" status\ngit --git-dir=\"$R/.git\" --work-tree=\"$R\" diff --stat HEAD\n```\n\n## 用法三：当前会话设环境变量（连续执行多条命令时省事）\n\n```bash\ncd \"Z:/cloud-exchange/agentworkspace/ctp-mirrors-20261215/restored/ctp/ctp_build\"\nexport GIT_DIR=.git GIT_WORK_TREE=.\ngit status\ngit log --oneline -3\nunset GIT_DIR GIT_WORK_TREE   # 用完恢复，避免影响其他仓库\n```\n\n## 用法四：包一个函数（推荐长期用）\n\n写入 `~/.bashrc`（Git Bash）：\n\n```bash\nmgit() {\n  local root=\"Z:/cloud-exchange/agentworkspace/ctp-mirrors-20261215/restored/ctp\"\n  local repo=\"$1\"; shift\n  git --git-dir=\"$root/$repo/.git\" --work-tree=\"$root/$repo\" \"$@\"\n}\n```\n\n之后直接：\n\n```bash\nmgit ctp_build status\nmgit ctp_common log --oneline -3\nmgit ctp_server/ctp_agent rev-parse HEAD\n```\n\ncmd / PowerShell 里参数形式相同，只是路径写成 `Z:\\cloud-exchange\\...`，例如：\n`git --git-dir=Z:\\cloud-exchange\\agentworkspace\\ctp-mirrors-20261215\\restored\\ctp\\ctp_build\\.git --work-tree=Z:\\cloud-exchange\\agentworkspace\\ctp-mirrors-20261215\\restored\\ctp\\ctp_build status`\n\n## 两个注意点\n\n1. **ctp_agent 需排除断链子模块**，否则 `status`/`diff` 会 fatal：\n   ```bash\n   git --git-dir=.git --work-tree=. status -- . \\\n     ':(exclude)src/services/redirect_service/cutt_redirect_disk_driver' \\\n     ':(exclude)src/services/redirect_service/cutt_redirect_service'\n   ```\n2. **路径含空格或中文要加引号**（如 `\"docs (2).zip\"`）；`Z:` 与 `D:\\prj\\item\\lingji\\ctp-mirror` 是同一位置，任选其一即可。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
