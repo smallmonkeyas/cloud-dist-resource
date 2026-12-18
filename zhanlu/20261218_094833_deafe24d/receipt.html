@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 09:48:33 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已提交：`9a81960`（分支 `feature/guest-tool-executor`，未推送）。\n\n**提交内容**（仅 4 个 md，1107 插入 / 705 删除）：\n- `docs/design/guest_tool/Guest Tool Executor 设计文档.md`（V4.8，+180/−178）\n- `docs/design/guest_tool/Guest Tool 新能力接入示例.md`（+9/−5）\n- `docs/design/guest_tool/Guest_Tool_SDK接口说明文档（含MCP约束说明）.md`（V2.6，+174/−94）\n- `docs/design/guest_tool/Shell 与文件工具实现方案.md`（V1.5，+744/−428）\n\n正文按历史 other 提交格式：`Code Source From: Other`、`AI Co-author: Zhanlu`、3 条 `Description`、`Add #CMSSPD20210010-63`；标题 type 用 `docs`。`进程执行详细设计文档.md`、两份 V2.9 稿、docx、图片、源码与测试均未纳入。\n\n**遗留风险**（供后续处理）：\n1. 已提交文档引用了**未提交的图**（`04_screen.png`、`sf_01…sf_15_*.png`、`01b_capability_dataflow.png` 等均为未跟踪），HEAD 上这些图片链接失效。\n2. 文档描述的是**未提交的代码状态**（二态标志 int 0/1、删除 query_kind=3），代码提交前 HEAD 上文档与代码不一致。\n3. A–H 八处差异仍在（按你的决定接受）：其中 `output_complete`/`output_dropped` 文档声明为对外 result 字段而代码在 `CToolScheduler.cpp:953-957` 消费不透出；审计适配器文档声明已移除而代码仍在使用；`executors/screen/`、`handler/screen/` 目录与 snap_shot 成功路径在代码中尚不存在。\n4. 本批 1812 行变更超出 AGENTS.md 每批 1000 行的原则上限（因你指定 4 份文档一并提交）。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
