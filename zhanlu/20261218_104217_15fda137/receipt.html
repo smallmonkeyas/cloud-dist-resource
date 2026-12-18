@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 10:42:17 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"OpenCode 审核发现 **1 个阻断性遗漏**，已修复并重新生成、校验补丁。\n\n## 一、审核结论与处置\n\n报告：`Temp/zhanlu/oc-powershell-patch-review2.md`\n\n| 严重度 | 问题 | 处置 |\n|---|---|---|\n| **中·阻断性** | 主服务 `ValidateArguments`（`CProcessExecutor.cpp:92-111`）默认分支要求非 ping 程序 `argv.empty()`，PowerShell 的 `[\"-Command\",\"正文\"]` 非空 → **Plan 阶段即被拒，功能整体失效** | **已补 powershell 分支**（`argv.size() >= 2 && argv[0] == \"-Command\" && !argv[1].empty()`），与 user_session 侧一致 |\n| 中·文档一致性 | 《Shell 与文件工具实现方案.md》474 行执行位置表仍只列 cmd/sh/bash | **已同步为 `cmd、sh、bash、powershell`** |\n| 轻·语义说明 | `-Command` 后多参数以空格拼接为命令正文，接口文档未说明 | **已在 SDK `argv` 行补充该语义** |\n\n其余轻项（`Executor 设计文档.md` 枚举口径、命令正文嵌套引号实测、PowerShell 环境依赖、系统位数）按\"需人工确认\"处理，见下方说明。\n\n## 二、更新后的补丁\n\n**`D:\\prj\\item\\lingji\\ctp\\ctp\\Temp\\CTP_GuestTool_PowerShell_Support.patch`**（9,426 字节，5 文件、+33/-6），**`git apply --check` 在主工作区通过**。相比初版新增：\n\n1. `CProcessExecutor.cpp`：`ValidateArguments` 增加 `powershell` 分支（修复阻断）\n2. 《Shell 与文件工具实现方案.md》474 行执行位置表同步 `powershell`\n3. SDK `argv` 行补充 `-Command` 多参数拼接语义说明\n\n## 三、需你确认的遗留点（未纳入补丁，保持最小改动）\n\n1. **环境依赖**：`BuildSpec` 为 `inheritEnvironment=false`（仅注入 `SystemRoot` + `LANG/LC_ALL/TZ` 白名单）。`$env:TEMP`、`$env:USERPROFILE`、`PSModulePath` 未注入，依赖这些变量的 PowerShell 命令可能行为受限。**未改动共享的 `BuildEnvironment`**（避免影响 cmd/sh/bash 既有行为）；若需支持，后续单独决策是否扩展 env 白名单\n2. **命令正文语义**：`-Command` 正文经现有 CRT `QuoteArgument` 转义 + PowerShell 经 `CommandLineToArgvW` 解析，机制兼容；含嵌套引号的复杂正文建议应用后实测（`[\"-Command\",\"Get-Date\"]`、`[\"-Command\",\"Write-Output 'a b'\"]`）\n3. **系统位数**：`GetSystemDirectoryW` 在 32 位进程返回 `SysWOW64`；本工程 `TARGET_ARCH=x86_64`（64 位进程），定位 `System32` 正确，无需处理\n\n主工作区源码未修改（仅临时 worktree 生成补丁，已清理）。补丁应用后建议执行 win 编译与 `process.run` 的 PowerShell 冒烟验证。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
