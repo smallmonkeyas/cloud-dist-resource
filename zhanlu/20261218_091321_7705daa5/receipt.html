@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 09:13:20 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"PowerShell 支持补丁已生成并校验通过，**主工作区源码未做任何修改**。\n\n## 补丁文件\n\n**`D:\\prj\\item\\lingji\\ctp\\ctp\\Temp\\CTP_GuestTool_PowerShell_Support.patch`**（7,754 字节，标准 `git diff` 格式，含 5 个文件、+28/-5 行）\n\n已验证：`git apply --check` 在主工作区当前状态（含未提交改动）**通过，可干净应用**。\n\n## 补丁内容\n\n| 文件 | 改动 |\n|---|---|\n| `executors/process/CProcessExecutor.cpp` | `PROGRAM_PERMITS` 增加 `powershell`；`shell` 判定纳入 `powershell`（仅登录用户会话执行，服务侧禁本地误派） |\n| `processor_tool/handler/process/CProcessHandler.cpp` | `ResolveExecutable` 白名单加 `powershell`；`ValidArguments` 要求首项 `-Command` 且正文非空；`BuildSpec` 固定注入 `-NoLogo -NoProfile -NonInteractive`（服务端决定，调用者不可控） |\n| `platforms/win/CtpControlledProcess.cpp` | `ResolveSystemProgram` 对 `powershell` 增加 `System32\\WindowsPowerShell\\v1.0` 专用路径定位 |\n| `Guest_Tool_SDK接口说明文档（含MCP约束说明）.md` | `program_id` 增加 `powershell`；`argv` 增加 `[\"-Command\",\"命令正文\"]` 形式及注入开关说明 |\n| `Shell 与文件工具实现方案.md` | 命令解释表增加 PowerShell 行（注入开关与专用定位，Linux/pwsh 本期不开放） |\n\n**未纳入**：CTP 线格式与 capability/action 编号、调度器/委托器、Linux 侧 pwsh、测试文件（用户侧 Handler 无独立测试 target，验证建议以编译 + 部署冒烟进行）。\n\n## 使用方式\n\n```bash\ncd D:\\prj\\item\\lingji\\ctp\\ctp\\ctp_server\\ctp_agent\ngit apply Temp\\CTP_GuestTool_PowerShell_Support.patch   # 注意补丁内路径相对仓库根\n# 或指定完整路径\ngit apply \"D:\\prj\\item\\lingji\\ctp\\ctp\\Temp\\CTP_GuestTool_PowerShell_Support.patch\"\n```\n\n应用后建议执行 win 编译（`Temp\\run_win_build.bat`）及 PowerShell 调用冒烟（`process.run` 传 `{\"program_id\":\"powershell\",\"cwd\":\".\",\"argv\":[\"-Command\",\"Get-Date\"]}`，验证输出分页与 `exit_code`）。临时 worktree 已清理，未产生任何分支或提交。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
