@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 12:52:02 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 结论：能修复 6 项，但有 5 项关键问题未覆盖；补丁 01 无法直接应用\n\n### 可应用性（已实测）\n\n| 补丁 | `git apply --check --whitespace=error-all` | 说明 |\n|---|---|---|\n| 02 能力信令失败与准入 | ✅ 通过 | |\n| 03 启动失败传播 | ✅ 通过 | |\n| 04 query_kind | ✅ 通过 | |\n| 05 输出完整性 | ✅ 通过 | |\n| 06 未知超时与取消重试 | ✅ 通过 | |\n| 01 Windows PowerShell | ❌ **失败** | `CtpControlledProcess.cpp:266` preimage 不匹配 |\n\nBASELINE 的 11 个 blob SHA 与当前仓库 **10 个完全一致**。唯一不一致的 `CtpControlledProcess.cpp`（当前 `39fbb2a8` vs 基线 `ebf26a34`）原因是**当前分支已有新提交 `5a21424`（11:09，\"Guest Tool 支持 PowerShell 并收紧查询与输出契约\"）**，它已实现 PowerShell 子目录解析，所以补丁 01 的该 hunk 无法套用。\n\n### 修复矩阵\n\n| 我列出的问题 | 补丁 | 结果 |\n|---|---|---|\n| #2 能力读取失败仍回成功 answer + `capabilities:{}` | 02 | ✅ 改为建连前 `ReadForSignaling`，失败发 `{\"type\":\"error\",\"code\":9}` 并 return，**不建 RTC 会话**、不伪造能力 |\n| #8 启动窗口期返回空 tool 快照 | 02 | ✅ `SetSignalingReady(true)` 只在 `Start()` 完全成功后调用，窗口期返回 error |\n| #9 Stopping 仍可读旧快照 | 02 | ✅ `Stop()` 开头即 `SetSignalingReady(false)`，早于 `SetState(Stopping)` |\n| #4 启动失败后进程假活 | 03 | ✅ `Start()` 移入 `onInit()` 并检查返回值，失败时 `ConfigManager::Shutdown()` + `return false` |\n| #6 `query_kind` Schema/入口允许 1–3 | 04 | ✅ Schema 与入口收敛为 1–2，删除 `kind==3` 死分支，调度侧改 `ReadUint64` 严格解析 |\n| #11 `output_dropped` 不对外 | 05 | ✅ 本地诊断对外返回，委托 IPC 内部标志不对外——与 SDK 文档 5.2 一致 |\n| #12 输出背压降级 | 05 | ⚠️ 部分：`output_complete` 改为反映**实际交付**（含流 error），背压仍会降级 FAILED |\n| **#1 `screen.snap_shot` 骨架仍发布** | — | ❌ **未修**（README 明确\"不包含截图\"） |\n| **#3 UNKNOWN 额度永久占用** | 06 | ❌ **未修**（README 明确\"未证 UNKNOWN 的永久占位…仍是独立发布风险\"，补丁 06 只改错误码为 `9/7341040` + 取消重试） |\n| **#5 跨进程版本混布** | — | ❌ 未修（README：\"IPC 混版不是本包兼容目标\"，要求同版本部署） |\n| **#7 非 NORMAL 会话静默丢弃** | — | ❌ 未修（README：\"会话拒绝诊断\"不在本包） |\n| **#10 会话不可用状态映射** | — | ❌ 未修 |\n| L1 file.write 24 KiB 边界、L2 replay 队列预算、L3–L6、D5/D6、artifact_ref、测试覆盖 | — | ❌ 均未修（README 逐条列为\"不在本包\"） |\n\n### 补丁 01 需拆分处理\n\n`5a21424` 已实现 `CtpControlledProcess.cpp` 的 PowerShell 路径解析（功能等价），但**补丁 01 的另一半——`CProcessHandler.cpp` 用 `-EncodedCommand` + UTF-16LE 传递命令正文——尚未应用**。当前 `5a21424` 仍是 `spec.argv.push_back(ToolUtf8(arg))` 直传，TEST-MATRIX 01 要求验证的\"引号、空格、中文、非 BMP 字符\"存在编码风险。这一 hunk 需要手工应用或让补丁作者基于 `5a21424` 重出。\n\n### 应用前需重点验证的新风险\n\n1. **补丁 03 把 `Start()` 从 `onStart()` 移到 `onInit()`** —— ServiceBus/ModuleBus/NetworkListener/全部模块加载改在 **Qt 事件循环启动前**执行。需确认无模块依赖事件循环；另 `onInit` 失败已 `Shutdown()`，`onStop` 会再次 `Shutdown()`，需确认幂等。\n2. **补丁 05 改变 `output_complete` 语义** —— 由\"采集完整\"改为\"采集 + 交付完整\"（`stopConfirmed && outputComplete && 两流 error==OK`），会改变现有对外取值。\n3. **补丁 06 改变 `CancelRunning` 返回语义** —— 从\"历史是否登记过\"变为\"本次是否登记成功\"；本地任务已登记直接返回 true，用户会话任务允许重新登记。`FinalizeTasks` 等其他调用点忽略返回值，行为不变。\n\n### 建议\n\n1. 在临时分支/worktree 按 **02 → 03 → 04 → 05 → 06** 顺序应用（04–06 同改 `CToolScheduler.cpp`，必须按序），每步 `git apply --check` + `git diff --check`。\n2. 补丁 01 单独拆出 `CProcessHandler.cpp` 的 `-EncodedCommand` hunk 手工应用。\n3. 按 `TEST-MATRIX.md` 验收，重点覆盖 02 的启动/停止并发与已有连接、03 的启动失败传播、06 的取消重试与\"不提前释放工作区\"。\n4. **补丁之外仍需单独处理**：#1（screen 加可用性守卫或不登记）、#3（未证 UNKNOWN 的兜底回收/告警）、#7（会话拒绝补日志与明确回包）。\n5. 另注：镜像 `restored\\ctp` 同步的是 `42b245c`，当前 HEAD 已是 `5a21424`，落后一个提交。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
