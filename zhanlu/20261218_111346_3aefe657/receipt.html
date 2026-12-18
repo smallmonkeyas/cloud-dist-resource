@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 11:13:46 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"提交与镜像同步全部完成。\n\n## 提交（当前工作分支 `feature/guest-tool-executor`）\n\n**`5a21424`** `[V4.0.0] feat: Guest Tool 支持 PowerShell 并收紧查询与输出契约`（6 文件，+60/-8）\n\n- `CProcessExecutor.cpp` / `CProcessHandler.cpp` / `CtpControlledProcess.cpp`：PowerShell 支持（白名单、`-Command` 恰好两项、注入开关、Windows 专用路径）+ 两层 Windows 平台限制与错误码区分\n- `CToolScheduler.cpp`：`query_kind` 入口统一拒绝（7341033）、输出不完整失败分支返回 7341042 且保留 `output_complete`\n- SDK 与实现方案文档同步；提交信息含 `Code Source From` / `AI Co-author: Zhanlu` / Description 3 条 / `Add #CMSSPD20210010-63`\n\n## 同步到镜像恢复目录相同分支\n\n| 仓库 | 镜像分支位置 | 结果 |\n|---|---|---|\n| `restored/ctp/ctp_server/ctp_agent` | `feature/guest-tool-executor` → **`5a21424`**（与主工作区一致） | ✓ |\n| `restored/ctp/ctp_common` | `feature/guest-tool-executor` → **`0da94e1`**（与主工作区一致） | ✓ |\n\n**同步方式说明**：直接 `git push --force` 被镜像仓库拒绝（`unable to create temporary file: Invalid argument`，镜像位于 UNC 网络路径 `//vdisksvr/...`，receive-pack 临时文件创建失败），改为在镜像仓库内 `git fetch` 主工作区后 `reset --hard` 完成同步；因镜像当前检出的正是目标分支（`feature/guest-tool-executor`），`branch -f` 不可用时以 `reset` 对齐分支与工作区。两仓均已核验分支顶端提交一致。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
