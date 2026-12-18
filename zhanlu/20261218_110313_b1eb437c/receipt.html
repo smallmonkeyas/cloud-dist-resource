@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 11:03:13 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"MSI 已产出（`CTPAgent-4.0.0.0.msi`，93,873,519 字节，11:02）。补丁应用与要点修复全部完成。\n\n## 一、PowerShell 补丁已应用\n\n含 `PROGRAM_PERMITS`/`shell` 判定、`ValidateArguments` 的 `powershell` 分支（修复 OpenCode 发现的阻断遗漏）、`ResolveExecutable`/`ValidArguments`/注入开关、Windows 专用路径定位、SDK 与实现方案文档。\n\n## 二、要点修复清单\n\n| 要点 | 处理 |\n|---|---|\n| **1. 两层限制 Windows** | `CProcessExecutor::BuildPlan` 与 `CProcessHandler::BuildSpec` 均新增 `QOperatingSystemVersion::currentType() != Windows` 检查：`ERR_TOOL_UNSUPPORTED_TOOL`（平台不支持）与 `ERR_NOT_FOUND`（解释器缺失）分离；仅登录用户会话执行的边界不变，已补 include |\n| **2. 恰好两项参数契约** | 两层 `ValidArguments` 的 `powershell` 分支收紧为 `argv.size() == 2 && argv[0] == \"-Command\" && !argv[1].empty()`；SDK 文档同步为恰好两项 `[\"-Command\",\"完整命令正文\"]`，删除拼接说法 |\n| **3. query_kind 入口统一拒绝** | `ProcessQuery` 在 `m_tasks.find()` 之前增加 `kind != 1 && kind != 2` 检查，直接 `SendQueryError(ERR_TOOL_INVALID_ARGUMENT)`（7341033），消除\"排队中误报成功、任务不存在误报 ID 错\" |\n| **4. 输出不完整失败分支** | `ObserveCompletion` 中该分支错误码由 `ERR_IO_ERROR` 改为 `ERR_TOOL_OUTPUT_EXPIRED(7341042)`，并在函数末重新写入 `output_complete`（0/1），首次回包/重放/终态查询均保留该字段与退出码 |\n| **5. 旧交接文档** | Executor 设计文档 263/629 行已是\"Reset 成功即可读、未声明分类为 `[]`、不等待全分类发布\"的新契约，**无需修改，不回退实现** |\n| **6. `overwrite must be a boolean` 报错** | 当前源码接受整数 0/1（`IsTwoState`），该报错来自**旧版本 Guest**（二态改造前），属现场构建版本问题，**不改回布尔**；现场需升级到含二态改造的构建 |\n\n## 三、编译与安装包\n\n- **win 编译**：`===== WIN BUILD ALL OK =====`（0 错误）\n- **MSI 打包**：`CTP AGENT MSI PACKAGING PROCESS COMPLETED SUCCESSFULLY`\n  - 产物：`ctp_build\\package\\platforms\\win\\msi\\out\\**CTPAgent-4.0.0.0.msi**`（93,873,519 字节，Dec 18 11:02）\n  - 安装：`msiexec /i \"CTPAgent-4.0.0.0.msi\" /qn /l*v install.log`\n  - 首次 `light.exe` 报输出文件被占用（旧 MSI 被进程锁定），删除旧文件后重试成功\n\n## 四、验证边界与当前状态\n\n- 无用户会话、取消、超时及带引号/空格/中文命令的**实机联调未执行**（win 为 STUB 构建，无真实 VDI 会话），建议部署后按 `[\"-Command\",\"Get-Date\"]`、`[\"-Command\",\"Write-Output 'a b'\"]`、`[\"-Command\",\"Write-Output '中文 空格'\"]` 做冒烟，并验证无桌面拒绝（`ERR_TOOL_USER_SESSION_UNAVAILABLE`）、取消与超时路径\n- 全部改动（PowerShell 补丁 + 要点修复 + 文档）保留在工作区，**未提交、未推送**，供你审核后按提交规范整理"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
