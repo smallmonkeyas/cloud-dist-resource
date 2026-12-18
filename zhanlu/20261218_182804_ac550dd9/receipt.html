@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-18 18:28:04 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"重写完成，未推送，未改动任何代码逻辑。\n\n## 结果\n\n**ctp_agent：39 → 24 个提交**（原 13,600 行，总量不变）\n\n| 类别 | 数量 | 说明 |\n|---|---:|---|\n| Self Code 批次 | 22 | 每批 ≤1000 行（最大 999） |\n| Other 文档批次 | 1 | 4,279 行，按要求不拆分 |\n| ASCII 注释批次 | 1 | 37 行 |\n\n**ctp_common：2 → 1 个提交**（57 行）\n\n## 格式修正\n\n- `AI Co-author` 全部统一为 `Zhanlu`，已无 `GPT`\n- 已删除「本次修改由湛卢完成：」这类过程性描述\n- 全部提交补齐 `Code Source From` / `AI Co-author` / `Description` / `Add` 行（原先 5 个提交缺模板字段）\n- `Add` 行统一为 `Add #CMSSPD20210010-63 【4.0.0】Agent Workspace Agent侧公共协商和工具集`\n- 描述改为特性/问题导向，移除「验证：静态核对…」「git diff --check 通过」等过程细节\n- 描述条数收敛到 ≤3 条（原 `8ae6b40` 6 条、`5e18d22` 4 条）\n- 文档类合并为单批 `Code Source From: Other`，格式对齐已推送的 `5fea2a5`\n\n## 新增注释（ASCII 范式）\n\n`CProcessExecutor.cpp`（主服务侧）：\n\n```\nprogram_id ──► PROGRAM_PERMITS 白名单 ──► 未登记 ──► ERR_TOOL_UNSUPPORTED_TOOL(7341034)\n     ├─ shell 类（cmd/sh/bash/powershell）──► 委托登录用户会话，禁止本地 Worker 启动\n     │      └─ cmd [\"/c\",正文] / sh·bash [\"-c\",正文] / powershell [\"-Command\",正文] 恰好 2 项\n     └─ 受限诊断（hostname/whoami/ping）──► main_service 本地 Worker\n            hostname / whoami : argv 必须是空数组\n易错点：1. argv 必填数组，hostname 传 [\"hostname\"] 判参数非法；2. powershell 传 3 项被拒；\n       3. args 只允许 program_id/cwd/argv/env，多余字段一律拒绝\n```\n\n`CProcessHandler.cpp`（用户侧）：同一校验契约 + PowerShell 编码边界\n\n```\n[\"-Command\", 正文] ──► [\"-NoLogo\",\"-NoProfile\",\"-NonInteractive\",\n                        \"-EncodedCommand\", Base64(UTF-16LE(正文))]\n易错点：UTF-16LE 无 BOM，字节序或 BOM 错误导致解析失败\n```\n\n调度状态机、停止证明闭环、入口租约、target_session 契约等已有注释，未重复添加。\n\n## 校验\n\n- `git diff backup/guest-tool-rewrite-20261218 HEAD` → 仅 2 个文件的 37 行注释，代码逻辑零差异\n- 23 批与原树完全一致（`git diff ORIG HEAD` 为空）\n- 未提交改动完整保留：ctp_agent 10 项未跟踪文件、ctp_common 4 项 CMakeLists 修改\n- 备份分支：`backup/guest-tool-rewrite-20261218`（原 `945ba2f`）、`backup/common-rewrite-20261218`（原 `0da94e1`）\n\n## 需要注意\n\n1. 镜像 `Z:\\...\\restored\\ctp` 上的 ctp_agent 仍是旧提交 `945ba2f`，源已重写为 24 个新提交；如需同步镜像，要重新 fetch + reset 并同步未提交改动。\n2. 注释批次提交后，源工作区此前 3 个已修改文件（2 个 docx + `CCtpCapabilityManager.cpp`）在重写前就已不在工作区（stash 时仅 10 项未跟踪文件），未做恢复。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
