@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-19 23:55:18 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已解决：包现在落在标准目录，标准入口完整跑通。\n\n## 结果\n\n```\n[MSI] MSI produced: D:\\prj\\item\\lingji\\ctp\\ctp\\ctp_build\\package\\platforms\\win\\msi\\out\\CTPAgent-202612192353-4.0.0.0.msi\nCTP AGENT MSI PACKAGING PROCESS COMPLETED SUCCESSFULLY\nexit=0\n```\n\n| 项 | 值 |\n|---|---|\n| 产物 | `ctp_build\\package\\platforms\\win\\msi\\out\\CTPAgent-202612192353-4.0.0.0.msi` |\n| 大小 | 93,943,169 字节 |\n| SHA-256 | `4cb57763d0fd0fda5ceee871007007998948d1f99848253703a5c4b8e4edfec5` |\n| ICE | 仅 3 条 LGHT1076 警告（ICE09/ICE40/ICE61），无错误 |\n| runtime-pack 与 bin/Release | `ctp-main-svc.exe` SHA-256 完全一致（`34dbb72c…`） |\n\n## 关键结论：之前\"被占用\"其实不是旧包挡路\n\n`build_msi.ps1` 生成的是**带时间戳**的名字（`CTPAgent-<yyyyMMddHHmm>-4.0.0.0.msi`），与被占用的旧固定名 `CTPAgent-4.0.0.0.msi` 不冲突。真正失败点是 light 的 `LayoutMedia → BinderFileManager.MoveFile` 报 `LGHT0001`（另一进程占用），属于**间歇性句柄争用**——同一套 wixobj 我手动加 `-v` 跑就成功，随后标准入口也成功。\n\n另外之前标准入口报 `WinError 2` 是因为环境 PATH 里没有 `powershell`（`package_targets.py` 用 `subprocess.run([\"powershell\", ...])`），补上 `C:\\Windows\\System32\\WindowsPowerShell\\v1.0` 后 step 1/2 全部正常。\n\n## 遗留项\n\n1. **旧固定名文件仍被占用**（`CTPAgent-4.0.0.0.msi`，12-18 的包）：独占打开测试仍返回 BUSY。占用者未能确认——候选为 Desktop Commander MCP 的 node 进程（PID 29728/37284/42072）、workbuddy node、explorer、SearchIndexer。**我没有结束任何进程**（避免断掉你的远程会话），需要释放时告诉我。\n2. `out/` 里现在有两个新包：`CTPAgent-202612192352-…`（我手动 verbose 那次，可删）与 `CTPAgent-202612192353-…`（标准入口产物，正式交付用这个）。\n3. 临时目录 `C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\msi-out\\` 里那份已不需要，可清理。\n4. 提醒：`build_msi.ps1` 现在输出带时间戳的文件名，与 AGENTS.md 里写的固定名 `CTPAgent-4.0.0.0.msi` 不一致，若发布流程依赖固定名需另行确认。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
