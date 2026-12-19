@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-19 22:12:24 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"**本次会话未执行打包**（只跑了 `build_targets.ps1` 编译），所以没遇到过。但当前环境正好具备该故障的完整成因。\n\n## 根因\n\n`msiserver`（Windows Installer）服务当前处于 **STOPPED**：\n\n```\nSERVICE_NAME: msiserver\n        STATE              : 1  STOPPED\n        START_TYPE         : 3   DEMAND_START\n        BINARY_PATH_NAME   : C:\\Windows\\system32\\msiexec.exe /V\n```\n\n`build_msi.ps1:198` 的 light 调用**未加 `-sval`**，默认执行 ICE 验证：\n\n```powershell\n& \"$wixBin\\light.exe\" -ext \"$wixBin\\WixUtilExtension.dll\" -out $msi $wixobjHarv $wixobjMain\n```\n\nICE01/ICE09 需要通过 msiexec 实际执行验证包，服务不可用即连锁触发你看到的三条：\n\n| 现象 | 含义 |\n|---|---|\n| `LGHT0217 ICE01 执行失败` | ICE01 调 msiexec 失败 |\n| 原生错误 `1719` | `ERROR_INSTALL_SERVICE_FAILED`，Windows Installer 服务无法访问 |\n| `LGHT0216 ICE09 返回 0x643` | ICE09 连带失败（1603 严重错误） |\n| MsiInstaller 事件 `11719` ×7 | 同一时间窗 7 次服务调用失败 |\n\n不是 WiX 脚本或 payload 问题——`candle` 阶段正常，只有 `light` 的 ICE 验证阶段失败。\n\n## 解决方案\n\n**首选：启动服务后重跑打包**\n\n```powershell\nStart-Service msiserver\n# 或 net start msiserver\n```\n\n**服务起不来时**：修复 Windows Installer 注册\n\n```powershell\nmsiexec /unregister\nmsiexec /regserver\n```\n\n**临时绕过**（仅在服务确实无法恢复时）：给 light 加跳过指定 ICE 的参数\n\n```powershell\n& \"$wixBin\\light.exe\" -ext \"$wixBin\\WixUtilExtension.dll\" -sice:ICE01 -sice:ICE09 -out $msi $wixobjHarv $wixobjMain\n```\n\n不要用 `-sval`（会跳过全部 ICE 校验，可能产出有缺陷的 MSI）。\n\n需要我启动 `msiserver` 并重跑 `python package_targets.py --target-os win --target-archs x86_64 --package-type msi --root-dir ..` 吗？"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
