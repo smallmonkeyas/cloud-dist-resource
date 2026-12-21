@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-21 10:21:41 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已完成审核。当前未提交内容分三类：暂存区 38 项（35 文档/图纸 + 2 个代码文件）、**未暂存代码改动 9 个文件 + 2 个新文件**、未跟踪 12 项。代码改动是本次审核重点。\n\n## 改动清单（未暂存代码）\n\n| 文件 | 规模 | 内容 |\n|---|---|---|\n| `CToolScheduler.cpp/.h` | +154/-52 | 终态重放改为「单标记 + 轮转游标」，输出尾部观察拆出 `ObserveOutputTail` |\n| `CProcessHandler.cpp` | +39 | Windows 下进程退出后 50ms 宽限轮询确认进程树停止 |\n| `CToolSessionDelegate.cpp` | +24 | StopConfirmed 时附带输出尾部证据 |\n| `CCtpWebRTCTransport.cpp` | +26 | 能力快照读取前移，失败即中止 |\n| `CGuestToolModule.cpp` / `GuestToolRegistration.cpp` | +8/+4 | `task.query` 的 `query_kind` 由 1–3 收敛为 1–2 |\n| `CCtpCapabilityManager.cpp` | 1 行注释 | 改为「Reset 成功即可读取完整快照」 |\n| `src/services/CMakeLists.txt` + `version/service.rc.in` + `version/write_stamp.cmake` | 新增 | Windows 服务 EXE 版本信息（构建时间戳） |\n\n## 需你确认的 3 项\n\n**1. WebRTC 能力读取改为 fail-fast（对外行为收紧）**\n原逻辑：answer 前读能力，失败仅告警并发送空 capabilities 继续协商。现逻辑：进入 `HandleOffer` 早期读取，失败直接回 `type=error` 帧并 `return`，**整个 offer 处理中止**。\n需确认：客户端能否处理该 error 帧；以及能力读取失败的触发场景（`ReadCapabilities` 对空/未初始化返回空数组不报错，仅非法 JSON 返回 `ERR_IO_ERROR`）在启动早期是否会发生——若会，原先可用的音视频协商将变成\"连接即失败\"。\n\n**2. 重放不变式只靠 `Q_ASSERT` 保护**\n`PopControlLocked` 末尾 `Q_ASSERT(!item.taskKey.isEmpty())`，Release 下被编译掉。我核对了三处 `m_admissions.erase`：**300 行只删未受理请求、485 行要求 `m_tasks` 已无该 key、1339 行（PruneExpiredTasks）显式跳过 `replayPending`** —— 当前不变式成立，不会计数泄漏。但建议把 Q_ASSERT 换成显式防御（空 key 时告警并跳过），否则将来新增 erase 路径破坏不变式会静默产生空 key 重放。\n\n**3. CMake 最低版本低于 `SOURCE_DATE_EPOCH` 要求**\n`ctp_agent/CMakeLists.txt:2` 声明 `cmake_minimum_required(VERSION 3.5.0)`，而 `write_stamp.cmake` 依赖 `SOURCE_DATE_EPOCH`（CMake ≥ 3.8）让 `string(TIMESTAMP)` 取指定 epoch 得到北京时间。若用 3.5–3.7 构建，版本信息会变成真实 UTC（时区错误）。需确认实际构建 CMake 版本，或在脚本里加版本校验。\n\n## 建议改进（不阻塞）\n\n1. **`write_stamp.cmake` 注释与实现不符**：注释写「Keep SOURCE_DATE_EPOCH as the input when provided」，实现是**无条件覆盖**为 `epoch + 28800`，外部传入的可复现构建时间戳会被丢弃。\n2. **CMake 健壮性**：`get_target_property(service ${target} OUTPUT_NAME)` 未检查 `NOTFOUND`（会生成 `service-NOTFOUND.rc` 并编译失败）；`VERSION` 文件未做存在性校验。单配置生成器且 `CMAKE_BUILD_TYPE` 为空时，`configure_file` 会落到 `${stamp_dir}//` 而 `target_sources` 用 `$<CONFIG>`，需兜底。\n3. **构建成本与可复现性**：`CtpServiceBuildStamp` 无 `OUTPUT`/`DEPENDS`，每次构建都重生成时间戳 → 4 个服务每次重编 `.rc` 并重新链接，且 EXE 每次 SHA-256 不同（不可复现构建）。\n4. **CProcessHandler 魔数**：50ms 宽限、2ms 轮询建议具名常量；Windows（有宽限轮询）与非 Windows（立即判 `OrphanedTree`）行为差异建议在注释中显式说明。\n5. **CToolSessionDelegate 精度**：尾部偏移 `static_cast<double>(stdoutTail)` 未做 JSON 安全整数上限校验（项目有 `MAX_JSON_SAFE_INTEGER` 约束）。\n\n## 一致性核对（已通过）\n\n- `query_kind` 1–2 三处一致：准入校验、注册表 schema、SDK 文档（685/689/697 行），**无 kind=3 残留**。\n- `record.outputs[2]` 为固定数组，尾部证据取值无越界。\n- `m_outputEventCount` 两条取出路径（412–419 与 456–465）各递减一次，无重复递减。\n- `FinalizeTasks` 在无 channel 时清 `m_pendingReplays`、`m_replayMarkerQueued` 及所有 `replayPending`，停止路径自洽。\n\n## 暂存区与未跟踪\n\n- 暂存区仍留着 `CPolicyGate.h`（M）与 `CDesktopExampleExecutor.h`（D）——是之前文档批次遗留的代码改动，尚未归属批次。\n- 未跟踪：4 个 zip 属临时产物不应入库；根目录 `云电脑Guest_Tool复测结论与传参说明.md` 不符合目录规范，建议归位 `docs/`。\n- `CCtpCapabilityManager.cpp` 注释改成「Reset 成功即可读取完整快照」，与我之前加的「三分类均发布后才交付完整快照」相反——需核对实现确认哪个正确，并同步 SDK 文档表述。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
