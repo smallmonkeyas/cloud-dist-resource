@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-21 11:19:49 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已完成通读，当前项目总体情况如下（本轮只读，未改动任何文件）。\n\n## 1. 工作区性质\n`D:\\prj\\item\\lingji\\ctp\\ctp` 是 **repo 多仓库工作区**（`.git` 均为指针文件，指向 `D:\\prj\\item\\lingji\\ctp\\.repo\\projects\\ctp\\*.git`），根目录本身不是 git 仓库。\n\n| 路径 | 仓库 | 当前分支 | 工作区改动 |\n|---|---|---|---|\n| `ctp_server/ctp_agent` | 服务端 Agent（主战场） | `mr/guest-tool-executor` | 6 已跟踪改动 + 2 暂存 docx + 大量未跟踪文档/图纸/ZIP |\n| `ctp_common` | 线协议 + 工具库 + 错误码 | `feature/guest-tool-executor` | 3 个 CMakeLists.txt |\n| `ctp_build` | 构建入口 + AI 资产 | `feature/guest-tool-executor` | 3 脚本 + 2 未跟踪文档 |\n| `ctp_server/ctp_agent_tool_executors` | ctp_agent 的 worktree | `dev_cutt_4.0.0_local_tools` | 干净 |\n| `ctp_client/*`、`ctp_auto_test`、`ctp_thirdparty` | SDK/测试/三方库 | `feature/guest-tool-executor` | 干净 |\n\n## 2. 项目定位与架构\nCTP（算力传输协议）云电脑方案：服务端 `ctp_agent`（云端 VM，Linux/Windows）+ 终端 SDK `ctp_client` + 共用层 `ctp_common` + 构建 `ctp_build`。\n`ctp_agent/src` 实测结构：三层单向依赖 `drivers → system_abstraction → services`，`middleware` 横向支撑。\n- services：`main_service`、`monitor_service`、`update_service`、`user_session`、`redirect_service`，另有未跟踪的新增 `version/`（`service.rc.in`、`write_stamp.cmake`）\n- middleware：module_bus / service_bus / event_router / ipc_ring_queue / config_manager / plugin_framework / qt_type_register / thread_safe_timer\n- system_abstraction：15 域（audio、display、clipboard、network、update、credential 等）\n- main_service 模块 13 个（含 `guest_tool_module`）；user_session 有 10 个 processor（含 `processor_tool`）\n\n## 3. 当前工作重点\n**Guest Tool Executor**（方案 C1，复用 MainChannel 承载 VDAgent 扩展子消息）：`src/services/main_service/modules/guest_tool_module/`（scheduler / session_delegate / executors{file,process,screen} / capability / tool_message / audit），设计文档 V4.8 位于 `ctp_server/ctp_agent/docs/design/guest_tool/`（1842 行，含 SDK 接口、Shell 与文件方案、公共能力协商说明）。\n\n## 4. 需注意的三点\n1. **根目录的 `src/ tests/ docs/ CMakeLists.txt AGENTS.md` 是 ctp_agent 的旧快照副本**（12-18 生成，与活跃仓库有 65 处差异，含截屏执行器目录位置等）。构建与提交都指向 `ctp_server/ctp_agent`，不要在根副本上改代码。\n2. **根 `AGENTS.md` 不含 `<!-- CTP-SKILLS-START -->` 标记段**（它是 ctp_agent 仓库版，总纲在 `ctp_build/AGENTS.md`），按总纲判据属\"未初始化\"，`ctp_ai/*` skills 索引未部署到本工作区根。本次为只读调研，未触发 `ctp_build/ai/init`；后续实现类任务前需先确认是否初始化。\n3. **未提交改动与上轮审核一致**：agent 侧 `src/services/CMakeLists.txt`、`CCtpCapabilityManager.cpp`、`CCtpWebRTCTransport.cpp`、`CProcessHandler.cpp`，上轮（2026-12-21）已审核并留了 3 个待确认项（WebRTC fail-fast 兼容性、Release 下 `Q_ASSERT` 失效的防御、CMake 3.5 声明与 `write_stamp.cmake` 需 CMake 3.8 的冲突）。\n\n需要我深入某一部分（Guest Tool 链路、某服务模块、构建打包流程或未提交改动复核）时可直接指定。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
