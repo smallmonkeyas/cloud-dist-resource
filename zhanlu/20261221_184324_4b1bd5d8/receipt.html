@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-21 18:43:24 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"方案文档已输出：\n\n**`ctp_server/ctp_agent/docs/design/guest_tool/Guest Tool 错误码统一管理方案.md`**（253 行，git 未跟踪，未改动任何代码）\n\n## 文档结构\n\n| 章节 | 内容 |\n|---|---|\n| 1 背景与目标 | 4 项收敛目标；明确**不合并** `ToolStatus` 与 `ErrCode` |\n| 2 现状盘点 | 三处事实源（含 `ToolErrorText` 第 4 处）、18 种错误码 / 15 种原因串分布、**COMMON 5/8/9 是文档允许的对外码**（重要修正）、6 项语义冲突、2 条归一化不变量 |\n| 3 硬约束 | 对外码值冻结、唯一载体、双端同版本、SDK 容忍能力、每批 < 1000 行 |\n| 4 方案 | 4.1 X-Macro 单表（同时生成枚举/`g_errCodeMap`/`ToolErrorText`）；4.2 状态×错误码矩阵（按代码实测重建，含 status 7 与归一化规则）；4.3 原因串集中（**不改线上字符串**）；4.4 语义修正（唯一对外变更）；4.5 **明确不做的事**（不新增内部子段、不合并状态与错误码、不标 browser deprecated） |\n| 5 迁移批次 | 由 5 批压缩为 3 批（批次 2 为唯一对外变更，需 SDK 同步 + 回滚预案） |\n| 6 风险 | 协议兼容、矩阵误报、X-Macro 编译兼容、原因串变更、文档冲突未裁决 |\n| 7 验证 | 单测、静态扫描（限定符号、排除 `ERR_OK`）、双端构建、全量回归、warn 观测 |\n| 8 旁路审核记录 | Codex/OpenCode 通过证据、CodeBuddy 未产出；一致结论 5 项；**被驳回的旁路结论 2 项**（附驳回理由） |\n| 9 待决策事项 | 6 项 |\n| 10 证据索引 | 18 处文件行号 |\n\n## 相比初版方案的关键修正\n\n| 项 | 初版 | 修正后 |\n|---|---|---|\n| 内部错误码子段 | 新增 `1100-1199` + 边界映射 | **删除**（COMMON 5/8/9 本就是文档允许的对外码；内部码必跨 IPC，版本偏斜会泄露） |\n| 错误码计数 | 19 种 / TOOL 域 16 种 | **18 种 / TOOL 域 15 种** |\n| 原因串 | 14 种 | **15 种**（补 `plan_rejected`，标注双名分叉） |\n| 状态×码矩阵 | 6 行（无 status 7） | **7 行**（补 `(7,0)`、`(5,5)`、`(5,7341035)`、`(5,7341131)` + 两条归一化不变量） |\n| browser 码 | 标 deprecated | **有意预留，保留** |\n| 迁移批次 | 5 批 | **3 批** |\n\n## 待你决策（文档第 9 节）\n\n1. 是否采纳\"不新增内部错误码子段\"\n2. `(9, 7341038)` vs `(9, 7341040)` 文档与代码冲突：改代码还是改文档\n3. 文件已存在：复用 `7341046` 扩展语义，还是新增专用公共码\n4. 原因串常量头位置：`ctp_common/protocol/ctp/` 还是 Agent 内部\n5. 矩阵校验强度：warn-only（推荐）还是拒绝\n6. 是否需要 CodeBuddy 第三意见（需你在 settings `permissions.allow` 加入 `Read,Glob,Grep`）\n\n旁路审核报告保留在 `C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\`（`review-codex.md` + `.evidence.json`、`review-opencode2.md`、`review-codebuddy2.md`）。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
