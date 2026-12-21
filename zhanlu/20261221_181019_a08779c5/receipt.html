@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-21 18:10:18 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 旁路审核执行结果\n\n| Sidecar | 模型 | 结果 | 证据 |\n|---|---|---|---|\n| **Codex** | `moma/glm-5.4` | **通过** | 退出码 0、`turn_failed=false`、27 次成功命令、canary 与 11 个源文件真实读取、快照与源目录完整性均 true、耗时 592.9 s |\n| **OpenCode** | `litellm/moma/kimi-k3` | **通过**（第 2 次） | 第 1 次因工作目录不在审核目标而落空；改用 `workdir=审核目标` 后成功，报告含具体文件行号证据 |\n| **CodeBuddy** | `moma/deepseek-v4.1-flash` | **失败**（2 次） | `Read`/`Glob`/`Grep` 均被权限系统拒绝（非交互模式无审批提示），**0 文件读取**。按 skill 规范禁止用 `-y` 绕过，如实记为未产出审核 |\n\n报告：`C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\review-codex.md`（含 `.evidence.json`）、`review-opencode2.md`、`review-codebuddy2.md`。审核材料（方案 + 10 个源文件副本 + 文档错误码章节）在临时目录，未污染项目工作区。\n\n## 两个模型的一致结论（已逐条回核）\n\n**1. 层 1/层 5（内部子段 + 边界映射）应当删除** —— 双方独立得出同一结论：\n\n- Codex M1/Q4：`ERR_NOT_FOUND(5)`/`ERR_PERMISSION_DENIED(8)`/`ERR_IO_ERROR(9)` **是设计文档明文列入 Tool RPC 错误码表的**（`设计文档.md:1377-1379`），且 `ToolErrorText` 有对应 case（`CToolMessageParser.cpp:305-307`）。我方案中\"COMMON 域混用即问题\"的前提**部分不成立**；5 个内部码 1:1 映射回原码，线上零收益。\n- OpenCode F1：`user_session` 侧错误码必须经 IPC 到 `main_service` 才能到唯一映射点 `BuildResultPayload`，\"内部码不得跨进程\"按字面无法成立；版本偏斜时内部码会直接上线。\n\n**2. 层 3 矩阵必须按代码实测重建**（Codex H1 / OpenCode F2，结论完全一致，我已回核）：\n\n| 遗漏组合 | 证据 |\n|---|---|\n| `(7 CANCELLED, ERR_OK)` —— 矩阵整行缺失 | `CProcessExecutor.cpp:627,817`；`CProcessHandler.cpp:290,434`；`CFileHandler.cpp:45` |\n| `(5 FAILED, 5 ERR_NOT_FOUND)` | `CProcessExecutor.cpp:224,231→622`；`CFileHandler.cpp:53` |\n| `(5 FAILED, 7341035)` | `CProcessExecutor.cpp:215,235,265→622`（执行器内 plan 拒绝记 FAILED） |\n| `(5 FAILED, 7341131)` | `CToolMessageParser.cpp:343-345` 失败态 + `ERR_OK` → 改写为 `ERR_TOOL_INTERNAL_ERROR` |\n| 两条归一化不变量未入表 | `CToolMessageParser.cpp:330`（`(4\\|7, ≠0) → (5, ≠0)`）、`:343-345` |\n\n**3. 原因串双端已分叉**（Codex M3 / OpenCode F3，已回核）：主服务 `plan_rejected`（`CProcessExecutor.cpp:622`）vs 用户会话 `process_plan_rejected`（`CProcessHandler.cpp:286`）；且 `termination_reason` 是 **required 字段**（`GuestToolRegistration.cpp:211`），改字符串即对外变更。\n\n**4. 其他已回核成立的修正项**：\n\n- **browser 码不是死码**（Codex L1 / OpenCode F12）：`设计文档.md:1371-1372` 明写\"已登记公共错误码；本设计无对应业务动作，不产生该错误\"→ 有意预留，不应标 deprecated。\n- **路径越界冲突表不全**（OpenCode F10）：文件路径越界用 `ERR_PERMISSION_DENIED(8)`（`CFileExecutor.cpp:48`），而 cwd 越界用 `ERR_TOOL_POLICY_DENIED`（`CProcessHandler.cpp:168,178`）。\n- **X-Macro 落地细节**（Codex L3 / OpenCode F11/F8）：`ERR_TOOL_OK = ERR_OK` 别名会导致 map 键重复；中文描述含半角逗号会切断宏参数；`ToolErrorText` 是**第 4 处手工同步源**，只生成枚举+map 仍会漂移。\n- **批次顺序**（Codex L4 / OpenCode F7）：批次 2 与批次 4 重复触碰同一批发射点；批次 1 手写内部码后批次 3 又用 X-Macro 重生成。\n- **文档与代码冲突未裁决**（Codex M2 / OpenCode F2）：文档要求\"已派发缺停止证明 → (9, 7341038)\"，代码实际报 `(9, 7341040)`（`CProcessExecutor.cpp:754`），矩阵把两码都放行等于回避冲突。\n\n## 我的方案中被驳回/需修正的部分\n\n| 我原方案的论点 | 旁路结论 | 我的回核 |\n|---|---|---|\n| \"COMMON 域混用是问题，需内部子段隔离\" | **驳回** | 成立——文档明文允许 5/8/9 作为 Tool RPC 应答码 |\n| \"内部码不得跨进程，边界映射即可\" | **驳回** | 成立——`ToolHandlerResult.errorCode` 跨 IPC，映射点只在 `main_service` |\n| \"补齐 `execution_deadline`/`task_deadline`\" | Codex 说快照无证据 | **驳回 Codex**：完整文档确有（`进程执行详细设计文档.md:440,443`），是我材料未纳入该文件所致；但 OpenCode F6 正确指出\"切换动作无人认领\"，需单独批次 |\n| 计数\"19 种 / TOOL 域 16 种\" | 实际 18 种 / TOOL 域 15 种 | 成立——我的统计口径有误 |\n| 使用计数（`ERR_NOT_FOUND` 7 处等） | Codex 说快照内不符 | **部分驳回**：差异源于快照仅 11 文件，我的计数是全量（含 `CToolScheduler.cpp` 等） |\n\n## 修正后的方案（建议采纳）\n\n**删除**：层 1（内部子段 1100-1199）、层 5（边界映射）。\n\n**保留并修正**：\n\n1. **层 2 X-Macro 单表**（收敛三处事实源）—— 扩展为同时生成枚举、`g_errCodeMap`、**`ToolErrorText`**，处理 `ERR_TOOL_OK = ERR_OK` 别名与中文逗号/编码问题。\n2. **层 3 状态×错误码矩阵**——按代码实测重建（补 `(7,0)`、`(5,5)`、`(5,7341035)`、`(5,7341131)` 与两条归一化不变量），`BuildResultPayload` 入口 **warn-only**；文档与代码的 `(9,7341038)` vs `(9,7341040)` 冲突单独裁决。\n3. **层 4 原因串集中**——集中现有 15 种（含 `plan_rejected`），**不改任何线上字符串**；双名分叉（`plan_rejected` / `process_plan_rejected`）先标注，统一列入对外变更批次。\n4. **语义修正（唯一对外变更批次）**——发射点直接改：路径越界统一 `ERR_TOOL_POLICY_DENIED`（替代 8）、未登记程序统一 `ERR_TOOL_UNSUPPORTED_TOOL`（替代 Guest 侧 `ERR_NOT_FOUND`）、文件已存在对 `7341046` 文档正名或新增公共码；旧码保留不改值。\n\n**批次**（由 5 批压缩为 3 批）：① X-Macro + 矩阵 warn-only + 原因串常量头（对外不变）；② 语义修正（需 SDK/MCP 同步 + 回滚预案）；③ 静态扫描门禁（限定符号 `ERR_NOT_FOUND`/`ERR_IO_ERROR`/`ERR_PERMISSION_DENIED`，排除 `ERR_OK`）+ `ErrCodeToString` 完整性单测。\n\n## 需你决策\n\n1. **是否采纳\"删除内部子段\"的结论**（两个模型一致，且我回核确认前提有误）。\n2. **`(9,7341038)` vs `(9,7341040)` 文档与代码冲突**：改代码还是改文档？\n3. **文件已存在**：复用 `7341046` 并改文档语义，还是新增公共码（需 SDK 同步）？\n4. **CodeBuddy 侧**：若需其第三意见，需你在 settings `permissions.allow` 中加入 `Read,Glob,Grep`（我不能绕过）；否则以 Codex + OpenCode 两份为准。\n\n审核材料与报告均保留在 `C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\`，可随时复核。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
