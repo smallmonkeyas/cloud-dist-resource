@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-22 12:37:27 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"这个分层方向是对的——它正好对应我梳理出的三个根因（终态判定分散、委托契约双轨、职责边界靠约定）。以下是现状映射、图中未显式表达的三个关键机制，以及落地顺序建议。\n\n## 一、逐层映射：现状 vs 目标\n\n| 目标层 | 现状实现 | 差距 |\n|---|---|---|\n| 工具注册与协议入口 | `GuestToolRegistration` + `CGuestToolModule::OnMBusChannelPacket` + `CToolMessageParser` | 模块入口越界承担了 parser（线协议预检 `:434-444`）、delegate（ServiceBus 双路接线 `:225-233`）、tool_message（`SendResultReply:604-637`）三类职责 |\n| 请求校验与受理 | `CPolicyGate` + `IsValidInvokePayload` + `CToolScheduler::AdmitTask` | 校验分散 5 层（30+ 规则，多条重复 2-5 处）；受理与调度耦合在同一个 1464 行类里 |\n| 统一任务调度 | `CToolScheduler`（14 项职责） | 职责过载；Plan 的文件系统 IO 阻塞调度线程（`CProcessExecutor.cpp:221-236`） |\n| File / Process / 未来 Executor | `CFileExecutor` / `CProcessExecutor` / `CScreenSnapShotExecutor` | 截图双轨（独立 `kSnapShot` topic + 进程级静态 `s_pending` + 空 `Stop()`）；`Start` 内部重复 `Plan` |\n| 文件系统 / 进程管道 / 工具自身系统操作 | `CCtpPathUtils` / `CCtpControlledProcess` / 各 Handler | 抽象层泄漏业务语义（`CtpControlledProcess.cpp:269` 硬编码 `powershell`）；业务层直依赖 `QOperatingSystemVersion`（两处） |\n| **执行事实与完成事件** | `ToolExecutionEvent`（Started/Output/Completed/StopConfirmed） | 事件模型已有，但**执行器内部仍在做终态判定**（`CProcessExecutor::RunTask` 的 `StopCause` 状态机 + 5 min 宽限；`CProcessHandler::Execute` 的 `StopCause` + `confirmStop` 逃逸） |\n| **统一任务终态判定** | **分散在 4 处**：`CProcessExecutor` 状态机、`CProcessHandler` 状态机、`CToolSessionDelegate::HandleCompleted`、`CToolScheduler::SendTerminal`（+ `CToolProcess::PollStopProofs` 补证） | **这是最大差距**——终态语义、停止证明方向、回收责任各不相同 |\n| 统一结果构造 | `BuildResultPayload` + 双路径（`CGuestToolModule::SendResultReply` vs `CToolScheduler::SendTerminal`） | 两条路径的 header 回显与归一化顺序需人工保持一致 |\n| 统一编码与发送 | `CToolResultSender` | 已清晰 |\n| 查询与取消 | `ProcessStatusQuery` / `ProcessCancel` | 取消传播到截图断裂（`Cancel` 只 erase 静态表，不发事件） |\n\n## 二、图中未显式表达的三个关键机制\n\n图里的\"统一任务终态判定\"是正确收敛点，但要真正消解 D1/D2/D3/D4，这一层必须显式包含以下三项，否则只是把四处的判定挪到一处、语义仍然缺失：\n\n**1. 证明等待窗口与到期回收（解决 D1）**\n\n现状：`CToolScheduler.cpp:1409` 对 UNKNOWN 未证明写 `completedAtMs=0` → TTL 与硬预算都跳过 → 永久泄漏；而 user_session 侧有 `PROOF_WAIT_TTL=20min` 兜底（`CToolProcess.cpp:35,726-731`），主服务侧没有对应窗口。\n\n需要在统一层明确：等待窗口时长、窗口内证明到达的处理（只补证不改写终态）、**窗口到期后如何回收额度/记录/缓存/指纹**，以及放弃等待时如何向 SDK 表达（当前是\"永久 UNKNOWN + 无 eof\"）。\n\n**2. 事实与判定的分离边界（解决 D2/D3）**\n\n现状执行端把\"事实\"和\"判定\"混在一起：正常路径 `CProcessHandler.cpp:381` 捕获 `process` shared_ptr 提供 `confirmStop`；异常路径 `CToolProcess.cpp:532-539` 用默认构造结果，`confirmStop` 为空 → 补证链路物理断开。委托投递失败（`CToolSessionDelegate.cpp:788-803`）报 UNKNOWN 而非\"未启动\"，等待物理上不存在的证明。\n\n需要明确：执行端只回报**可观测事实**（进程是否已退出、树是否已停、输出是否收完、异常类型、是否已发停止信号），**不判定终态**；统一层依据事实 + 证明状态判定。这样异常路径也能产出\"事实不完整\"这一确定结论，而不是留下无证明的 UNKNOWN。\n\n**3. 单一跨进程事实契约（解决 D4 与双轨）**\n\n现状两条通道的契约不对等：\n\n| 维度 | `kToolExecute/kToolResult` | `kSnapShot` |\n|---|---|---|\n| 关联键 | request_id + delegate_id（随机） | taskKey（含 channel 裸指针地址） |\n| 取消 | 有 cancel event | 无 |\n| 停止证明 | `stopped`/`side_effect_unknown` + StopConfirmed | 无 |\n| deadline | 传递剩余时长 | 不传 |\n| source 校验 | 严格（`CToolSessionDelegate.cpp:374`） | 无（`CGuestToolModule.cpp:329-334`） |\n| payload 上限 | 32 KiB | 无 |\n\n需要单一契约，或明确\"轻量委托\"的准入标准与共享基础设施（取消传播、证明语义、期限、来源校验、大小限制）。\n\n## 三、落地顺序建议\n\n按依赖关系，前一步不完成则后一步收益有限：\n\n| 阶段 | 内容 | 消解的问题 | 对外行为 |\n|---|---|---|---|\n| 1 | **定义生命周期契约文档**（状态集、终态语义、证明获得与失效、等待窗口与回收责任、放弃表达），作为后续实现的唯一依据 | 根因 1、2 | 不变 |\n| 2 | **统一终态判定**（把执行器/委托器/调度器的终态判定收敛到单一模块）+ **证明等待窗口与到期回收** | D1、D2、D3、D8 | 不变（先只补回收，不改终态语义） |\n| 3 | **截图纳入统一契约**（补取消传播、证明语义、期限、来源校验、大小限制；`s_pending` 收敛为实例成员并补 `Stop()`） | D4/B1/B2、R1、R2、R5 | 不变 |\n| 4 | **统一结果构造入口**（消除双路径）+ **校验规则表驱动**（args/result Schema、deadline、白名单、argv/env、cwd 根、去重指纹） | R4、R6、R9、R16、D5 | 部分变化（cwd 根/指纹语义需先裁决） |\n| 5 | **拆分调度器职责**（台账/额度、输出缓存、应答编码三线分离；Plan 的 IO 移出调度线程）+ **净化抽象层**（powershell 特殊路径、平台判定归位）+ **清理死代码**（审计适配器、示例） | R7、R12、R13、R14、R15、R17 | 不变 |\n| 6 | **错误码/原因串收敛**（在生命周期契约明确后，状态 × 错误码矩阵与原因串才有唯一判定依据） | 错误码混乱 | 见已输出的错误码方案 |\n\n## 四、落地风险提示\n\n1. **不要一次重构**：阶段 2、3 各自可独立验证（先只加回收不改终态），阶段 5 的拆分可与阶段 2 并行但需先冻结调度线程唯一写者这一不变量。\n2. **阶段 4 的 cwd 根与去重指纹是语义裁决，不是重构**：main_service 根 = 可执行文件目录（`CProcessExecutor.cpp:226`）vs user_session 根 = `Documents/CtpGuestTool`（`CToolProcess.cpp:228`）；双端指纹字段集合与序列化都不同。这两处必须先定\"谁负责什么\"，否则统一后会把现有行为改掉。\n3. **契约文档先行**：目前 12 项\"已确认清晰的边界\"（终态单写者、停止证明不伪造、`confirmStop` 不进线协议、`TaskKey` 不泄漏到 SDK、路径安全下沉等）应写入契约文档作为不变量保护，避免重构中被破坏。\n4. **测试缺口**：文档引用的 `tests/gtest_tests/main_service/test_guest_tool.cpp` 不存在；阶段 2、3 涉及状态机与时序，建议先补测试再改。\n\n需要我把阶段 1（生命周期契约文档）落成具体文档，或对阶段 2 的\"统一终态判定 + 证明窗口回收\"出详细设计吗？实施前按项目规范需先出计划经你确认。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
