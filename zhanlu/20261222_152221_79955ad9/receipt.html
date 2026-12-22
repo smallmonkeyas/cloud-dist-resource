@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-22 15:22:21 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"两点都成立，且有明确的代码依据。以下是现状核实与建议。\n\n## 一、核实结论\n\n### 1. argv/cwd/env 确实是 Guest 内部细节被外泄到契约\n\n当前 `process.run` 的 args 契约（`GuestToolRegistration.cpp:197-204`，SDK 文档 `:440-443`）：\n\n| 字段 | 必填 | 调用方要知道的 Guest 内部细节 |\n|---|---|---|\n| `program_id` | 是 | 逻辑程序名（cmd/sh/bash/powershell/hostname/whoami/ping） |\n| `argv` | 是 | **形态由调用方负责**：cmd `[\"/c\",正文]`≥2；sh/bash `[\"-c\",正文]`≥2；powershell **恰好 2 项** `[\"-Command\",正文]`；hostname/whoami **必须传 `[]`**；ping 只允许 4 种固定形式 |\n| `cwd` | 是 | 相对工作区的已有目录；诊断程序却在\"可执行文件目录\"解析 |\n| `env` | 否 | 只允许 LANG/LC_ALL=`C`\\|`C.UTF-8`、TZ=`UTC`，≤3 项 |\n\n**问题证据**：\n\n- **契约与实现不一致**：调用方传 `[\"-Command\", 正文]`，实际执行的是 `[\"-NoLogo\",\"-NoProfile\",\"-NonInteractive\",\"-EncodedCommand\",Base64(UTF-16LE(正文))]`（`CProcessHandler.cpp:189-217`）。启动开关与编码本就是 Guest 内部细节，却要求调用方配合\"恰好 2 项、首项 -Command\"的形式。\n- **形态错误是高频失败类**：代码注释自己标注了易错点（`CProcessExecutor.cpp:112-113`：\"hostname 传 `[\"hostname\"]` 会被判参数非法，必须传 `[]`\"；powershell 传 3 项会被拒）。这类失败对 MCP/SDK 是纯协议细节导致的 7341033。\n- **`env` 是纯冗余**：三个变量只有固定取值，调用方传什么都改不了行为（`CProcessHandler.cpp:88-112`），却要占契约位。\n- **`cwd` 语义在两条路径下根不同**：`CProcessExecutor.cpp:226`（诊断程序根 = 可执行文件目录）vs `CToolProcess.cpp:228`（shell 根 = `Documents/CtpGuestTool`）——同一参数两套解释。\n- **双端校验近乎逐行重复**：`CProcessExecutor.cpp:115-165` 与 `CProcessHandler.cpp:70-112` 各维护一份 argv/env 白名单。\n\n### 2. 文件工作区限制不是安全边界（因为 shell 已经绕过它）\n\n- 文件侧：`CToolProcess::ResolveWorkspace` 固定 `Documents/CtpGuestTool`（`:219-245`），`CFileExecutor::CheckPath` 拒绝绝对路径/`.`/`..`/`../`（`:32-51`），`CCtpPathUtils` 全部接口以 `rootPath` 为前提。\n- **shell 侧只校验 cwd 与 argv 形态，命令正文（≤4096 字节）原样交给解释器**（`CProcessHandler.cpp:147-159,206`）。因此 `cmd /c type C:\\任意\\路径`、`powershell -Command \"Get-Content ...\"` 可读写登录用户可访问的**任意文件**。\n\n结论：文件工具的\"工作区限制\"与 shell 的实际能力不一致——若限制是为了安全，它对 shell 无效；若只是为了收敛误操作，shell 更该先收敛（但通用解释器无法可靠收敛）。**边界应统一到\"登录用户自身权限 + OS ACL/身份\"，而不是路径字符串检查。**\n\n---\n\n## 二、建议\n\n### 点 1：args 收敛到语义层，argv/cwd/env 由 Guest 构造\n\n| 现状 | 建议 |\n|---|---|\n| `program_id` + `cwd` + `argv` + `env` | `program_id` + `command`（命令正文，可选） |\n| 调用方负责 argv 形态 | Guest 按 `program_id` 固定构造 argv（含 `-NoLogo -NoProfile -NonInteractive`、`-EncodedCommand` 编码） |\n| `cwd` 必填、相对工作区 | **移除**；默认工作区根，需要切目录由正文自行 `cd` |\n| `env` 可选、白名单 | **移除**；服务端固定 `LANG/LC_ALL/TZ` |\n| hostname/whoami 必须传 `[]` | 无 `command` 即合法，消除该陷阱 |\n| ping 4 种固定 argv | 固定为\"ping 127.0.0.1 一次\"；若需可选次数，加语义字段（如 `count`），不再传 argv |\n\n**收益**：消除形态错误这一类失败；消解 cwd 双端根不一致；消除双端 argv/env 逐行重复；契约不再泄露 Guest 内部编码细节；MCP 工具 schema 简化为\"程序 + 命令正文\"。\n\n**代价**：`args` 是线上契约，需能力协商版本或过渡期双解析（旧字段仍接受、Guest 归一化为新语义）；MCP/SDK 需同步。\n\n### 点 2：范围改为\"登录用户可访问范围\"，但保留对象级安全原语\n\n**必须保留**（与范围无关，是防 TOCTOU 的对象级保证）：\n\n- `CCtpPathUtils::VerifyExistingFileWithinRoot` / `VerifyParentDirectoryWithinRoot` 的对象级校验（拒绝 symlink/重解析点、确认真实位置）\n- `WriteFile` 的同目录临时文件 + flush/fsync + 原子 rename，以及**仅在提交前**调用 `cancelCheck`（提交后不宣称撤销）\n- `ReadFile` 在同一已校验对象上分页读取\n\n**可以移除/简化**（纯路径字符串层面）：\n\n- `CFileExecutor::CheckPath` 的\"禁绝对路径 / 禁 `..` / 禁 `.`\"（`:44-49`）\n- `CFileHandler` 的路径长度/NUL 检查可保留（仍是有效性检查）\n- `CCtpPathUtils` 需增加不依赖固定 root 的入口，或以\"用户主目录\"为 root 并允许绝对路径旁路\n\n**同时必须统一 shell 的边界**：否则改完文件侧，shell 仍是更宽的一侧，不一致照旧。建议在契约文档中明确写\"文件与 Shell 的可访问范围一致，均为登录用户自身权限；调度锁不构成 OS 沙箱\"（设计文档 `:1514` 已有此判断，但代码未对齐）。\n\n### 两点的交互\n\n`cwd` 移除与范围放开是自洽的：文件工具支持绝对路径后，shell 不需要靠 cwd 定位目录，正文里 `cd` 或直接用绝对路径即可。若保留 cwd，它就变成\"语义工作目录\"而非\"工作区内相对路径\"，反而增加双端解释分歧——建议一并移除。\n\n---\n\n## 三、风险与需要决策的点\n\n| 决策点 | 说明 |\n|---|---|\n| **写入范围是否与读取对称** | 放开后 `file.write` + `overwrite=1` 可覆盖登录用户可写的任意文件（含 `.ssh\\authorized_keys`、启动项、配置）。若产品不接受，可**读放开、写仍限用户目录**（读写不对称），但需在契约中写明 |\n| **MCP 暴露面** | 工具面向 AI agent，范围放开等于把\"登录用户权限\"交给 agent。需产品侧确认可接受，并确认是否有 OS 层兜底（用户非管理员、ACL） |\n| **协议兼容** | `args` 字段变更必须走能力协商或过渡期双解析；旧 SDK 传 `argv` 时 Guest 需仍能归一化执行，不能直接拒绝 |\n| **ping 语义** | 移除 argv 后 ping 固定为一次探测；若运维需要 `-t`/多次，需新增语义字段而非恢复 argv |\n| **是否保留 `program_id`** | 若进一步简化，可让 shell 不再区分 cmd/sh/bash/powershell（由 Guest 按平台选默认解释器），`program_id` 只保留 `shell`/`hostname`/`whoami`/`ping`。但这会改变平台行为，建议分期 |\n\n---\n\n## 四、与既有审核结论的关联\n\n- cwd 双端根不同、argv/env 双端逐行重复、文件路径三层校验（字符串/长度/对象级）——都在本次两点建议中被消解或简化。\n- 之前报告提到的\"删码和删字段的门槛\"适用于此处：`argv`/`cwd`/`env` 删除前需检索 Agent、公共头、SDK、MCP、历史客户端与自动化用例的读写依赖，并确认\"可证明的副作用、下一步、可恢复性、兼容行为\"是否都相同——`argv` 形态错误（7341033）与\"程序未登记\"（7341034）需继续区分，不能因字段删除而合并。\n\n建议下一步：先在《Guest Tool 错误码统一管理方案》之外单独出一份**工具 args 契约收敛方案**（含过渡期与能力协商策略），并同步修订 SDK 接口文档 `:440-443`、`:519`、`:582` 的字段表。需要我出这份方案文档吗？"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
