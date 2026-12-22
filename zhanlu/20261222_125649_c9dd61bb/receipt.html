@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-22 12:56:48 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已完成事实抽查（报告基线 `14043b2` 即当前 HEAD，我此前审阅的 AG-01 修复已提交）。以下是评审意见。\n\n## 一、总体判断\n\n**方向正确，方法论扎实，事实准确度高**。核心主张——\"先把这次调用能向上游证明什么写清楚，保留现有调度器，把易误读的判断收回到固定位置\"——与我梳理出的根因一致。§1 的\"五类读者可独立回答的问题\"把诉求转成了可检验标准，§5.1 的\"决策 → 唯一负责位置 → 向下一层提供什么\"表，实质就是生命周期契约的雏形。\n\n开源借鉴的选择也准：QEMU 的\"退出/树停/双流/历史字节分别有证据\"、libuv 的\"取消与完成同一收尾路径\"、Nomad 的\"请求停止/观察退出/销毁分开\"、clangd 的\"每个调用只完成一次\"、gRPC 的\"业务判定与边界观测分开\"——这五条正好对应我梳理的四个断裂点与终态判定分散问题。\n\n## 二、事实抽查（全部成立）\n\n| 报告论断 | 我的核实 |\n|---|---|\n| §3.5 日志与线上报文不一致 | **成立**（新发现）。`CToolScheduler.cpp:1390` 算 `deliveryError` → `:1393-1395` 先打印 `status=4/error=7341042` → `:1397` 才调 `BuildResultPayload`，而后者（`CToolMessageParser.cpp:329-333`）会把\"SUCCEEDED + 非零码\"改写为 FAILED。日志与实际编码报文的状态确实不同 |\n| §3.4 一 workspace 全局互斥 | 成立（`CToolScheduler.cpp:1287-1291` 不按路径/桌面/连接分组，全局布尔） |\n| §3.4 六 `output_complete` 未在结果属性表声明 | 成立（`GuestToolRegistration.cpp:98` 声明 `additionalProperties:false`，`:1033` 仍对外插入） |\n| §3.4 六 `output_dropped` 被 take 后不外露 | 成立（`:1007` take 后未重新插入） |\n| §5.3 异步 API 回调持有栈引用 | **成立**（`CToolProcess.cpp:523-530` 回调捕获 `&key`/`&executionStarted` 栈引用，`:540` route 返回即 `Finish`）—— 异步工具回调在返回后触发即 UB |\n\n## 三、与我此前审核的一致与互补\n\n**一致**（可互相印证）：停止证明保留期跨两进程不对称（§3.4 二 = 我的 D1 + 兜底逐级缺失）、统一物理出口但语义分散（§3.4 三 = 我的 R16 + 归一化不变量）、工具声明与输出漂移（§3.4 六 = 我的 R4）、推荐\"沿现有职责集中判定\"（§5.1 = 我的方向 2）。\n\n**报告补充的新视角**（我的审核未覆盖）：\n- 日志与线上报文的确定性不一致（§3.5）—— 可直接写成测试\n- SDK 侧同键等待项覆盖风险（§4.1）、Guest 结果进入不同 SDK 接口后形状变化（§4.2）\n- 异步工具的回调生命周期阻断（§5.3）\n- 诊断信息的\"最小集\"定义（§5.2）\n\n## 四、需修正与补充\n\n### 1. 范围排除截图是重大遗漏（必须修正）\n\n报告声明\"截图、SDK 实现改造和审计建设不在本次范围\"。但**截图路径正是最严重阻断项的所在**：\n\n| 问题 | 证据 | 后果 |\n|---|---|---|\n| `Cancel` 只 erase 静态表、不发任何事件 | `CScreenSnapShotExecutor.cpp:122-133` | 取消后任务悬挂至 deadline → UNKNOWN 无证明 → 永久泄漏；**2 次超时后 screen 永久 BUSY**（`CAPABILITY_RUNNING_LIMIT=2`） |\n| 进程级静态 `s_pending` + 空 `Stop()` | `.h:83`、`.cpp:24-25,152-158` | 模块停机后仍持有已销毁 scheduler 的 sink，迟到回包在锁外调用 → UB |\n| 独立 `kSnapShot` 通道无取消/证明/deadline/来源校验/大小限制 | `CGuestToolModule.cpp:329-334`、`SnapShotProcessor.cpp:122-177` | 双轨委托；任意 ServiceBus 参与者可注入截图结果 |\n\n即便不改截图实现，**\"截图路径的生命周期契约缺口\"也必须进入契约文档与验收用例**——否则按报告范围治理后，最严重的阻断项仍在范围外。\n\n### 2. \"保留现有调度器\"不足以解决可维护性\n\n报告主张保留调度器、把判断收回到固定位置。但 `CToolScheduler` 是 1464 行、30 个私有方法、`TaskRecord` 24 字段、**14 项职责**（调度/状态机/输出缓存/额度/去重/重放/期限/审计/回收/应答编码/委托派发/执行器停机）。仅\"收回到固定位置\"不解决单类内聚全部生命周期规则的问题。建议在契约明确后按\"台账/额度\"、\"输出缓存\"、\"应答编码\"三线拆分，保留调度线程为唯一写者。\n\n### 3. 双端校验规则重复未纳入治理清单\n\n报告 §3.4 六只提了\"声明与输出漂移\"，但校验侧有 30+ 条规则分散 5 层、多条重复 2-5 处，其中两处已语义不一致：\n\n- **cwd 根**：main_service 根 = 可执行文件 `canonicalPath()`（`CProcessExecutor.cpp:226`）vs user_session 根 = `Documents/CtpGuestTool`（`CToolProcess.cpp:228,232`）\n- **去重指纹**：主服务含 channel+request_id+原始 JSON 字节；user_session 含 target_session、规范化 JSON、不含 request_id\n\n这两处是语义裁决而非重构，应与契约文档同期定案。\n\n### 4. 错误码/原因串收敛需与契约合并\n\n报告 §5.1 提到\"消除两处缓存裁剪投影、两套缺省原因文案的漂移\"，方向正确但未展开。可与我已输出的《Guest Tool 错误码统一管理方案》合并：其中\"状态 × 错误码矩阵\"必须在生命周期契约明确后才有唯一判定依据（报告 §3.4 三的归一化改写、`ObserveCompletion` 提交前改写，正是矩阵必须纳入的不变量）。\n\n### 5. 验收办法需补自动化基线\n\n§6 的\"让未参与开发的同事独立定位\"是好标准，但报告自述\"未证明自动化覆盖度\"。建议先补两组自动化基线：① 状态机迁移与终态判定的表驱动测试（文档引用的 `tests/gtest_tests/main_service/test_guest_tool.cpp` 目前不存在）；② 日志与编码报文一致性测试（§3.5 可直接落地）。\n\n## 五、建议的整合优先级\n\n| 优先级 | 内容 | 来源 |\n|---|---|---|\n| P0 | 生命周期契约文档：状态集、终态语义、**证明等待窗口与到期回收责任**、放弃等待的对外表达 | 报告 §5.1 + 我的方向 1 |\n| P0 | 阻断项修复：UNKNOWN 未证明的回收兜底、user_session 异常路径无 `confirmStop`、委托投递失败误报 UNKNOWN、截图取消/静态表 | 我的 D1-D4 + 报告 §3.4 二 |\n| P1 | 统一终态判定与结果构造（含 §3.5 日志一致性）、截图纳入统一契约 | 报告 §5.1 推荐项 + 我的方向 2、3 |\n| P1 | 诊断信息最小集 + 拒绝/等待/丢弃/终态/释放/发送失败日志 | 报告 §5.2 |\n| P2 | 双端校验规则表驱动（cwd 根、指纹、白名单、deadline、Schema 声明） | 我的 R6/R9 + 报告 §3.4 六 |\n| P2 | 调度器职责拆分、抽象层净化（`powershell` 硬编码）、死代码清理 | 我的 R7/R12-R17 |\n| P2 | 错误码/原因串收敛（按已输出方案，含矩阵与归一化不变量） | 错误码方案 |\n| 验证 | 报告 §6 三项\"先验证\"（SDK 同键覆盖、无证明长期占用、首次/查询/重放一致性）+ 异步工具回调竞态 | 报告 §4、§5.3、§6 |\n\n## 六、结论\n\n报告可以作为治理依据，建议**采纳其 §5.1 推荐项、§5.2 诊断信息、§3.5 日志一致性、§5.3 扩展性检验**，并做三处修正：把截图纳入范围、补调度器职责拆分、补双端校验规则表驱动。与我已输出的错误码方案合并后，即可形成完整治理路线。\n\n本轮只读核查，未修改任何文件。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
