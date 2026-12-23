@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-23 13:42:12 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"可以引入**思想**，不建议引入 Whyline 本体。结论与落法如下：\n\n## 1. Whyline 是什么、对本项目的适配性\n\nWhyline（CMU，Ko & Myers）是交互式调试研究原型，核心是三点：让开发者直接问 **“为什么 X 发生了 / 为什么 X 没发生”**；系统通过运行时录制 + **动态依赖切片**，把问题自动映射到相关的执行路径与数据流，输出因果链；**事后（post-mortem）** 基于录制证据回溯。\n\n本体不可引入：它是 Java/Alice 字节码级原型，依赖全量插桩、录制和可视化 UI；CTP 是 C++/Qt 生产服务端，且有硬约束（日志禁止记录命令正文/路径/输出内容、不新增线上字段、不建第二套状态机），全证据录制违反脱敏红线且开销不可控。\n\n但它的思想与你的演进设计**高度同构**——《Guest Tool 演进总体设计》7.1「场景契约」和 7.3「反查路线」实际上就是 Whyline 的静态骨架：`稳定原因 → 责任函数 → 用例` 对应 Whyline 的 `问题 → 因果切片 → 代码位置`；统一关联字段（request_id/阶段/事件/稳定场景名）就是切片维度。缺的只是“问答”这一层皮。\n\n## 2. 为什么值得引入：正好打你的核心痛点\n\n文档 1 节自述的痛点是“现场事实、任务状态、输出交付、通信状态被**多层重复解释**，异常时不能从回包反查责任函数”。这正是 Whyline 针对的问题类别——而且 guest tool 的竞态语义（5.3 裁决表：派发不明/停止未证实/详情裁剪 vs 原终态不变）大量是 **“为什么没发生”** 型问题：\n\n- 为什么任务返回 9/7341040（而非失败）？→ 切到“停止未证实”分支\n- 为什么输出页缺失但原终态还是 4？→ 切到“交付层裁剪”分支\n- 为什么取消没生效？→ 切到“提交竞态窗口”分支\n\n调用方是 LLM（MCP），它最自然的恢复策略输入恰恰就是“为什么”——现在靠解析 message 自由文本，这正是 7.1 明令禁止机器依赖的路径。\n\n## 3. 建议的落地方式（三层，均不踩设计红线）\n\n| 层 | 内容 | 成本 | 依据 |\n|---|---|---|---|\n| ① Why 查询（离线 CLI） | 把 7.2 场景矩阵/码值表结构化为机器可读数据；工具输入 `(task_status, error_code)` 或 `request_id`，输出：候选场景、裁决表对应行、责任函数（file:line）、关联测试用例。即“静态 Whyline” | 低，纯工具层，不碰协议 | 7.1 已要求每项登记责任函数/用例 |\n| ② Why-not 时间线重建 | 按统一关联字段离线聚合全链路日志，输入 request_id 输出阶段流水线 + **分叉点标注**（在哪一层的哪个已登记原因挡住/分叉）。前提是先补掉 7.3 点名的反查断点（ResultSender 短 ID、动作日志误标、缺动作标签） | 中，依赖日志治理先收敛 | 7.3 就是这个工具的需求说明 |\n| ③ 结构化“为什么”进回包 | message 纳入稳定场景枚举（脱敏、阶段+原因码化），让 LLM 精确反查而非解析文本 | 需专项兼容评审 | 涉及对外表现，受 8 节四组合兼容约束 |\n\n①② 完全在现有“场景登记 + 统一关联”骨架上叠加，不新增线上字段、不建状态机、不引入框架；③ 是唯一动对外契约的，单独立项。\n\n## 4. 风险点\n\n- **脱敏 vs 解释力**：Whyline 的解释力来自现场细节，本项目红线是路径/正文/输出不可落日志。定位靠“阶段枚举 + 数值 OS 码 + 脱敏关联名”，放弃复现、只保定位——这个边界要先在场景表里固化。\n- **场景表漂移**：Whyline 依赖录制即真相；你的对等物是场景登记表，人工维护必过期。需要把“场景登记 ↔ 实际发射点 ↔ 回归金样”做成 CI 一致性检查，否则问答工具会给出过期答案。\n- **过度建设**：一期只做两个查询（码值→解释、request_id→时间线）即可，不要做成录制回放系统。\n\n总结：Whyline 本体否、思想是——它就是你 7.1/7.3 的“问答化 + 自动化”完成态，且唯一新增工程量集中在一个离线诊断 CLI 和日志断点治理，与既有演进计划零冲突。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
