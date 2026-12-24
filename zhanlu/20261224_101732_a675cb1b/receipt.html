@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-24 10:17:32 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"我把产物实际验了一遍：`ATTR_SRC_MAP` 235 条映射、跨 29 个源文件，**文件存在率 100%、行号越界 0**，`分析方案与结论.md` 自己也标了 `VALID: true`。先说结论：**方法方向对、这次产出实，但它只覆盖\"掌握\"的一半——静态结构，不覆盖动态因果；而且天然会漂移。**\n\n## 1. 它确实解决了什么\n\n对照《演进总体设计》第 1 节的验收标准\"新接手者能从受理到交付逐层定位\"，这套图谱正打在点上：\n\n- **`tool_error_replies` 视图就是 7.1「场景契约」的可视化雏形**——已按\"动作/阶段 → 责任函数(file:line) → 码值 → 处理约束\"组织，正是设计要求的登记单位。\n- **证据锚点可回查**：每个属性带绝对 `路径:行号`，Ctrl+点击跳 VSCode，且我刚验证全有效，不是编的。\n- **以源码为权威、暴露文档漂移**：指出 `执行器设计文档` 的 `133/127`、Browser 主实现位置与源码 `254` 矛盾——这恰好印证\"文档不可信、源码才可信\"，价值很高。\n- 覆盖了 WebRTC→Guest Tool 端到端和异常旁支，深度够。\n\n## 2. 三个必须认清的边界\n\n| 边界 | 说明 | 后果 |\n|---|---|---|\n| **静态 ≠ 动态** | 它画的是\"所有可能路径\"（代码级切片），不是\"这次请求实际走了哪条\" | 回答不了\"为什么这条返回 9/7341040\"——那要运行时证据 |\n| **快照会漂移** | 235 条映射是人工/AI 一次性产物，无 CI 校验；源码一改就失效 | 三个月后它就会变成另一份\"过期设计文档\"，正是它自己批评的问题 |\n| **给人看，不给 agent 看** | 交互式 HTML 面向开发者上手；MCP/LLM 无法查询，且明确排除了审批链与 SDK `ToolClientModule` 映射 | 对\"提高对 guest tool 的掌握\"只在开发侧成立，调用侧（LLM）仍靠解析 message |\n\n另外它是\"静态阅读结论\"，文档已自律标注\"禁止把已列码值误当已验证全部场景\"——这份自觉很难得，但也说明**码值是否真的这样发，需要金样对账**。\n\n## 3. 和上一轮 Whyline 讨论的关系\n\n它其实就是 Whyline 思想的**前半段、静态版**：\n\n```\ncode graph（这次）  = 可能性空间：入口→各错误出口的所有路径 + 责任函数 + 行号\n请求级时间线(7.3)   = 实际实例：某个 request_id 真实走的那一条 + 分叉点\n```\n\n两者拼起来才闭环：**为什么这次返回 X → 在图上定位到对应分支 → 用 request_id 日志时间线证实确实走了这支**。单有图，只能教会人\"可能怎么错\"，教不会\"这次为什么错\"。\n\n## 4. 让这份产出价值最大化（低改动）\n\n1. **一份数据两种消费**：把 `ATTR_SRC_MAP` + 码值视图抽成机器可读 JSON（`error_code → 阶段/责任函数/file:line/处理/用例`），既渲染图、又能被诊断 CLI 和 LLM 查询。投入最小、收益最大。\n2. **加 CI 漂移闸门**：脚本解析源码，校验每个符号/行号仍存在（我刚跑的 30 行脚本就是原型），代码改动后自动报警。\n3. **码值标注证据态**：每个码值打 `静态推断 / 金样已验证`，未验证标黄，直接延续文档自己的\"已验证/可能/不明确\"规则。\n4. **加\"问题反查\"入口**：除 Ctrl+K 搜函数名，再支持\"贴 request_id 或 error_code → 高亮对应视图节点\"，从代码视角切到问题视角。\n\n## 定位\n\n**这是 Guest Tool\"掌握\"能力的地基——静态认知层，做得好、证据扎实、值得保留；但它是快照而非活契约，且只答\"代码怎么连\"，不答\"这次为何如此\"。** 把它当演进设计 7.1 的数据源与可视化前端长期维护（配漂移校验），再叠加请求级时间线，才是完整闭环；当一次性交付物用，它就是又一份会漂移的文档。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
