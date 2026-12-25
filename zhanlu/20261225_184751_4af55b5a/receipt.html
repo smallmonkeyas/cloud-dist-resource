@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-25 18:47:51 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已按 `ctp-governance` 流程完成只读审核。范围是 `ctp_agent`、`ctp_common`、`ctp_build` 的**未暂存代码及关联新增源码**，未审暂存区文档，也未修改业务文件。\n\n## 结论\n\n**当前版本资源相关改动不建议合入：1 项阻断、5 项需整改。进程树公共化本身未发现新增行为回归，可以拆分后独立验证。**\n\n## 阻断\n\n### 1. 四个 Agent 服务被加入两份 `VS_VERSION_INFO`\n\n位置：\n\n- `ctp_server/ctp_agent/src/services/CMakeLists.txt:34-44`\n- `ctp_server/ctp_agent/src/services/version/service.rc.in:4`\n\n四个服务已经分别调用：\n\n- `main_service/CMakeLists.txt:326`\n- `monitor_service/CMakeLists.txt:152`\n- `update_service/CMakeLists.txt:129`\n- `user_session/CMakeLists.txt:336`\n\n既有 `ctp_add_version_resource()` 已添加一份 `VS_VERSION_INFO`；本次 `src/services/CMakeLists.txt:43` 又添加另一份 `.rc`，模板同样包含 `VS_VERSION_INFO`。\n\n结果是每个服务 target 都有两份同 ID 版本资源，可能出现：\n\n- `CVT1100 duplicate resource` / `LNK1123`；\n- 即使工具链接受，Explorer/`VerQueryValue` 读取到哪一份也不可靠。\n\n**整改要求：每个 target 只保留一份版本资源，不能并行追加两套。**\n\n## 需整改\n\n### 2. 版本资源已演变成三套并行实现\n\n当前同时存在：\n\n1. `ctp_add_version_resource()`；\n2. 新增的 `CtpStampVersionInfo()`；\n3. Agent 私有的 `CtpServiceBuildStamp + write_stamp.cmake + service.rc.in`。\n\n位置：\n\n- `ctp_build/build_template.cmake:265-300`\n- `ctp_build/build_template.cmake:302-393`\n- `ctp_server/ctp_agent/src/services/CMakeLists.txt:27-45`\n\n这不符合 CTP 公共构建能力集中在 `build_template.cmake` 的既有标准，也违反复用现有能力和最小必要改动原则。\n\n建议在 `build_template.cmake` 收敛成**一个入口**，统一处理版本读取、时间戳、`OUTPUT_NAME`、多配置和增量依赖。\n\n### 3. 产品版本来源不一致\n\n`CtpStampVersionInfo` 默认硬编码：\n\n```cmake\nset(CTP_FILE_VERSION \"4.0.0.0\" CACHE STRING ...)\n```\n\n位置：`ctp_build/build_template.cmake:322`\n\n但当前：\n\n- `ctp_build/VERSION` 是 `1.0.0.0`；\n- 既有 `ctp_add_version_resource()` 读取该文件；\n- Agent 新 `write_stamp.cmake` 也读取该文件；\n- `package_targets.py:1472-1485` 未显式指定版本时同样读取该文件。\n\n因此 Common DLL 会写成 `4.0.0.0`，Agent/标准打包路径则可能使用 `1.0.0.0`。\n\n**必须确定唯一版本来源；允许显式覆盖时，也应明确优先级。**\n\n### 4. “每次构建时间”目前不能可靠保证\n\n两条路径各有问题：\n\n- `ctp_build/build_template.cmake:321` 只在 **configure** 阶段生成 `CTP_BUILD_TIMESTAMP`。直接执行增量 `cmake --build`、不重新 configure 时，Common DLL 会保留旧时间。\n- Agent 的 `CtpServiceBuildStamp` 虽在 build 时生成头文件，但只有 target 级 `add_dependencies`，没有显式的 `.rc → ctp_build_stamp.h` 文件级依赖。对 Ninja、Makefile 等单配置生成器，不能保证头文件变化一定触发 RC 重编译。\n\n正式 `build_targets.ps1` 每次先 configure 再 build，因此 Common 在正式入口下会刷新；Visual Studio 的 RC tlog 也更有利，但不能把这些条件外推到所有已写分支。\n\n### 5. `CtpStampVersionInfo` 的版本校验不足，回退结果还会自相矛盾\n\n位置：`ctp_build/build_template.cmake:344-351`\n\n当前只检查版本是否有四段，没有检查：\n\n- 每段是否都是数字；\n- 是否处于 `0..65535` 的 WORD 范围。\n\n例如 `1.2.3.x`、`1.2.3.65536` 会直接进入 RC。\n\n另外，段数错误时只将 `_vi_fields` 回退为 `4.0.0.0`，没有同步更新 `CTP_FILE_VERSION`；后面的字符串字段仍使用原非法值，导致数值版本与显示版本不一致。\n\nAgent 的 `write_stamp.cmake:3-11` 已有正则和范围校验，应收敛复用。\n\n### 6. 新增 `minizip.dll` 的打包依据与实际依赖不符\n\n位置：`ctp_build/utils/win_runtime_pack.ps1:180-182`\n\n新增注释声称：\n\n> `CtpSysHelpers` 按 `minizip.dll` 原名导入\n\n但我对现有构建产物执行了：\n\n```text\ndumpbin -dependents CtpSysHelpers.dll\n```\n\n实际依赖明确为：\n\n```text\nlibminizip.dll\n```\n\n三方构建脚本生成和安装的也是 `libminizip.dll`。因此额外复制一份 `minizip.dll` 并不是注释所述的加载修复，只会在 MSI 中增加重复 DLL。\n\n**如无其他已证实消费者，应删除这次额外复制；若确需兼容别名，应提供实际导入证据并修正注释。**\n\n## 提示项\n\n- `win_runtime_pack.ps1:136-139` 按目录名称字符串倒序选择 SDK，可能把 `10.0.998.0` 排在 `10.0.26100.0` 前面。应改为按 `[version]$_.Name` 排序。\n- `platforms/win/CtpControlledProcess.cpp:10` 的 `<chrono>` 在停止等待逻辑移走后已未使用，可删除；Linux 的 `<chrono>`、`<thread>` 仍被 `WaitExit()` 使用。\n- `CtpControlledProcessCommon.cpp` 和 `src/services/version/*` 当前仍未跟踪，后续整理提交时不能遗漏，否则 CMake 会引用不存在的文件。\n\n## 进程树公共化专项结论\n\n对公共化前后的以下路径逐项核对后，**未发现本次改动引入新的返回语义差异**：\n\n- 未启动、负超时；\n- Linux `ESRCH` / `EPERM`；\n- Windows Job 查询与终止；\n- `QueryFailed`、停止超时；\n- `AlreadyStopped` / `Stopped` / `Unconfirmed`。\n\n公共流程放在 `sys_helpers/common`，平台层保留 OS 查询和终止请求，方向符合系统抽象层职责。\n\n但有一项**存量风险，不是本次引入**：\n\n`platforms/linux/CtpControlledProcess.cpp:414-427` 仅以进程组判断整树停止。后代调用 `setsid` 脱离原进程组后，主进程退出且原进程组为空时，仍可能误判为 `Stopped`。该问题需要单独的后代隔离机制和回归测试，不能借本次公共化宣称已解决。\n\n## 已执行检查与边界\n\n- Agent/Common 精确文件治理检查：15 条自动规则，`0 findings`、`0 errors`。\n- 实查包括 `CTP-ARCH-002/005/013/017`、`CTP-STYLE-007/009`、`CTP-BUILD-001`。\n- `CTP-PROTO-006` 为 `unsupported`，与本评审范围无关。\n- `scan_coverage.complete=false`、`compile_verified=false`，未使用基线；Build PowerShell 文件部分自动扫描为 `input_files=0`，所以没有把自动结果当成通过。\n- 两个 PowerShell 文件均通过只读语法解析。\n- `write_stamp.cmake` 已在临时目录成功执行并生成合法时间桩头文件。\n- 审查代码通过 `git diff --check`。\n- 未运行完整 configure/build/CTest，因此未实际复现重复资源链接错误，也未验证最终 PE 资源展示。\n\n建议先移除重复资源并收敛统一入口，再处理版本来源和时间戳，随后修正打包问题；进程树公共化与这些构建改动应拆成独立变更验证。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
