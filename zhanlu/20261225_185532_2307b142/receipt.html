@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-25 18:55:32 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"收到，仅补充审核意见，不修改任何文件。\n\n我撤回上一轮“公共流程放在 `sys_helpers/common` 方向符合职责”的判断。按你明确的架构边界，**当前新增 `sys_helpers/common` 不符合要求，不建议按现形态合入。**\n\n## 具体越界点\n\n`common/CtpControlledProcessCommon.cpp` 中不只有跨平台代码复用，还包含完整的停止编排策略：\n\n- `StopTreeWithOutcome()`：\n  - 计算停止期限；\n  - 先查询、再发起终止；\n  - 以 1ms 间隔轮询；\n  - 将过程归一为 `AlreadyStopped / Stopped / Unconfirmed`。\n- `StopTree()`：\n  - 将详细停止结果进一步转换成业务调用方使用的 `bool`。\n- `ConfirmTreeStopped()`：\n  - 虽只是状态判断，但也不构成必须新增 `common` 目录的平台原子能力。\n\n这些属于“如何停止并确认”的流程策略，不是单纯的 Windows/Linux 原子操作。\n\n## 更合适的职责划分\n\n### 系统抽象层可以保留的平台原子能力\n\n- `QueryTreeState()`：返回 `Stopped / Active / QueryFailed` 原始事实。\n- `RequestTreeTermination()`：仅发起终止请求，返回请求是否接受、无目标或失败。\n- `WaitExit()`、`GetExitCode()`：主进程退出事实和退出码。\n- Windows 只操作 Job，Linux 只操作进程组，不负责决定调用方接下来如何处理。\n\n其中 `RequestTreeTermination()` 当前是 private。如果把停止编排移回调用方，就需要把它作为明确的原子接口开放，并注明：\n\n> 请求成功不代表进程树已经停止，必须结合 `QueryTreeState()` 获取停止证据。\n\n### 不应继续放进系统抽象层的内容\n\n- 停止总期限和轮询策略；\n- 何时重试、何时停止等待；\n- `StopTreeWithOutcome` 的结果归类；\n- 将结果映射成 Guest Tool 的取消、超时、UNKNOWN 等语义。\n\n这些应由 `CProcessExecutor`、`CProcessHandler` 等实际调用方负责。`main_service` 和 `user_session` 是独立进程，也不能为了文本去重再提取跨进程共享业务工具；少量流程重复比错误的公共抽象更符合边界。\n\n## 审核时需要连带注意\n\n不能直接删除 `CtpControlledProcessCommon.cpp` 了事，目前它仍被以下路径依赖：\n\n- `CProcessExecutor.cpp:745,795`\n- `CProcessHandler.cpp:380`\n- Windows/Linux 析构函数中的 `StopTree()`\n- `ConfirmTreeStopped()` 的停止证明回调\n\n若调整职责，必须同时处理这些消费者和 `CtpControlledProcess.h` 的公共接口，否则会产生链接错误或改变停止证明语义。\n\n另外，**系统抽象层已有的业务逻辑应作为存量问题单独清理，不能作为继续扩展 `sys_helpers/common` 的依据。**\n\n因此，本轮架构审核结论更新为：**保留平台原子事实，停止编排上移至调用方；不新增 `sys_helpers/common`，现有公共接口变更需单独评审。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
