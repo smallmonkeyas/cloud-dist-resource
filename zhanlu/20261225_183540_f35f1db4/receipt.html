@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-25 18:35:40 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 发现清单\n\n### 1. 阻断：Linux 仍可能把“原进程组为空”误判为“整棵进程树已停止”\n\n**性质：存量问题，公共化前后均存在，不是本次重构引入。**\n\n- `src/system_abstraction/sys_helpers/platforms/linux/CtpControlledProcess.cpp:332`\n- `src/system_abstraction/sys_helpers/platforms/linux/CtpControlledProcess.cpp:414-427`\n- `src/system_abstraction/sys_helpers/platforms/linux/CtpControlledProcess.cpp:437-445`\n- 停止证据消费者：\n  - `src/system_abstraction/sys_helpers/common/CtpControlledProcessCommon.cpp:28-30`\n  - `src/services/user_session/modules/main_service_module/processors/processor_tool/handler/process/CProcessHandler.cpp:350-363`\n  - `src/services/main_service/modules/guest_tool_module/executors/process/CProcessExecutor.cpp:715-729`\n\n**触发路径：**\n\nLinux 下通过 `sh`/`bash` 启动可脱离原进程组的后代，例如命令正文：\n\n```sh\nsetsid sleep 60 <\/dev/null >/dev/null 2>&1 &\n```\n\n后代调用 `setsid` 后进入新会话；主 shell 退出且输出重定向使两条管道 EOF。此时：\n\n1. `RefreshExit()` 证实主进程退出。\n2. 原进程组已无成员，`kill(-m_impl->pid, 0)` 返回 `ESRCH`。\n3. `QueryTreeState()` 在第 425-427 行返回 `Stopped`。\n4. `CProcessHandler` 可继续返回 `SUCCEEDED`，且 `ToolHandlerResult::stopped` 默认是 `true`；取消或超时路径也可能取得错误的 `AlreadyStopped`/`stopConfirmed`。\n5. 该 `stopped=1` 会经 `CToolProcess.cpp:586-606` 传给主服务，并由 `CToolSessionDelegate.cpp:638-643,692-711` 接受，可能释放工作区及任务额度，但脱离的 `sleep` 仍在运行。\n\n这与 `CtpControlledProcess.h:88-95` 声明的“整个受控进程树”“树无活动成员”不符。`setpgid` 等脱离方式也存在同类问题。\n\n**最小修复建议：**\n\n不能继续把 `kill(-pid, 0) == ESRCH` 作为整树停止的充分条件。应将每次启动纳入后代不能自行脱离的每任务隔离载体，例如专用 cgroup，并以同一载体执行终止和空成员确认；至少补充上述 `setsid` 场景的回归测试，确保不会发送成功或停止证明。\n\n### 2. 提示：Windows 实现遗留不再使用的 `<chrono>`\n\n- `src/system_abstraction/sys_helpers/platforms/win/CtpControlledProcess.cpp:10`\n\n停止等待逻辑移入公共文件后，该文件已没有 `std::chrono` 使用；`<chrono>` 成为冗余 include。\n\n**最小修复建议：**删除第 10 行 `#include <chrono>`。Linux 文件的 `<chrono>`、`<thread>` 仍被 `WaitExit()` 使用，不应同步删除。\n\n## 公共化等价性核对\n\n除上述存量终态误判外，**未发现本次公共化新增的 Windows/Linux 结果语义差异**：\n\n- **未启动：** 原实现直接返回 `Unconfirmed`；新实现经 `QueryFailed → RequestTreeTermination::Failed` 仍返回 `Unconfirmed`。\n- **负超时：** 仍在计算 deadline 前返回 `Unconfirmed`。\n- **ESRCH：** Linux 返回 `NoTarget` 后仍必须经 `ConfirmTreeStopped()` 取得成功证明，不会仅凭 `ESRCH` 返回 `AlreadyStopped`，与旧 `signalled=false` 路径等价。\n- **EPERM：** 查询仍映射为 `Active`；终止请求遇到 `EPERM` 返回 `Failed/Unconfirmed`，没有伪造停止。\n- **超时：** deadline 仍在停止前查询之前建立；终止请求、轮询及超时返回关系保持一致。Windows 的 `Sleep(1)` 改为 `std::this_thread::sleep_for(1ms)`，未发现结果语义变化。\n- **QueryFailed：** `ConfirmTreeStopped()` 仍只在明确的 `Stopped` 时返回 true；查询失败不会直接成为停止证据。\n- **Windows：** 仍要求 Job 的 `ActiveProcesses == 0` 且主进程退出才返回 `Stopped`。\n- **职责边界：** 公共流程位于 `sys_helpers/common`，平台层仅保留 OS 查询和终止请求；两个服务仍通过 `CtpSysHelpers` 复用，没有新增跨进程业务源码依赖。CMake 字面量路径存在，未发现 target/include 安装问题。\n\n## 已核对消费者\n\n全 CTP C++/CMake 范围搜索了 `StopTree`、`StopTreeWithOutcome`、`ConfirmTreeStopped`、`QueryTreeState`：\n\n- `CProcessExecutor.cpp:715,745-746,770,795-796`\n- `CProcessHandler.cpp:350,380-381,409,434`\n- Linux/Windows 析构函数：\n  - `platforms/linux/CtpControlledProcess.cpp:237-238`\n  - `platforms/win/CtpControlledProcess.cpp:287-288`\n- 公共实现内部调用：\n  - `CtpControlledProcessCommon.cpp:10-52`\n- 间接停止证明链：\n  - `CToolProcess.cpp:574-613,655-728`\n  - `CToolSessionDelegate.cpp:612-713`\n  - `CToolScheduler.cpp:1146-1219`\n\n未发现其他源码消费者；`tests/` 下未找到这些接口或 `ControlledProcess` 的测试。\n\n## 未验证项\n\n- 按只读要求，未执行会产生构建产物的 configure、编译、链接或测试；因此双平台编译、DLL 导出和运行时等价性均未验证。\n- `ESRCH`、`EPERM`、超时、未启动及 `QueryFailed` 仅完成代码路径核对，未做故障注入运行验证；上述 Linux 复现命令也未在当前 Windows 主机执行。\n- 精确文件治理静态检查执行 15 条规则、0 findings；相关实查包括 `CTP-ARCH-002/005/013/017`、`CTP-STYLE-007/009`、`CTP-BUILD-001`。检查范围为指定 7 个文件，`scan_coverage.complete=false`、`compile_verified=false`，未使用基线作趋势判断。\n- `CTP-PROTO-006` 因未设置 `CTP_TOOL_CONTRACT_TEST` 为 `unsupported`，与本次进程公共化范围无关。\n- 未审查文档，未修改任何文件，未执行 Git 写操作。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
