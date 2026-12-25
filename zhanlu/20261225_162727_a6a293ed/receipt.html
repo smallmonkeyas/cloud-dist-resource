@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-25 16:27:27 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 总体判断\n\n当前工作区的主线是 **Guest Tool 演进 + WebSDK/eCloud 联调**。整体处于：\n\n**部分修复已经合入远端，但本地仍混有多批未提交改动；演进设计和静态代码图谱已有成果，尚未形成完整实施与验证闭环。**\n\n### 1. Guest Tool 主干进展\n\n- `ctp_agent` 当前分支：`feature/guest-tool-executor`\n- 当前 HEAD：`3a255a4f`，即 **MR !102**\n- 与上游 `origin/dev_cutt_4.0.0` 完全同步，无领先或落后提交。\n- 今天 14:29 的提交 `982084e8`：\n  - `[V4.0.0] fix: 修复 Guest Tool 进程树终态误判`\n  - 已包含在远端 `origin/dev_cutt_4.0.0` 中。\n\n但本地仍有未提交工作：\n\n- **50 个已暂存文件**：主要是 Guest Tool 设计文档、DOCX 和架构图。\n- **17 个有实际差异的未暂存文件**：包括文档和核心代码。\n- 核心代码正在把 `CCtpControlledProcess` 的停止确认逻辑公共化：\n  - 新增 `common/CtpControlledProcessCommon.cpp`\n  - Windows/Linux 平台只保留进程树查询和终止请求\n  - 统一 `ConfirmTreeStopped`、`StopTreeWithOutcome`\n- 另混有 Windows 服务版本资源、构建时间桩等改动，以及多项 INF 文件的 LF/CRLF 状态干扰。\n\n因此，**当前 Agent 工作区不适合直接整体提交**，需要先拆分“进程树公共化、文档、服务版本信息、换行符变化”等不同事项。\n\n### 2. 演进设计与静态图谱\n\n已有两份未跟踪文档：\n\n- `Guest Tool 演进总体设计.md`\n- `Guest Tool 演进实施计划.md`\n\n设计方向已经明确：\n\n- Scheduler 独占原任务终态。\n- 执行、输出交付、缓存和发送结果分开处理。\n- 保留 `8/7341038` 与 `9/7341038` 等语义差异。\n- 建立“动作/阶段/稳定原因 → 责任函数 → 码值 → 用例”的场景契约。\n- 文件访问范围扩大、防重增强等属于独立专项，不能随普通修复直接发布。\n\n需要注意：实施计划仍标注代码基线为 `14043b2`、状态为“尚未修改代码”，与当前 HEAD 和实际工作区已经不一致，**需要重新标注基线与当前状态**。\n\n上次会话对静态代码图谱的核验结论是：\n\n- 235 条源码映射，覆盖 29 个文件。\n- 文件存在率 100%，行号越界为 0。\n- 适合作为场景契约和责任函数反查的数据源。\n- 但静态图谱不能解释某次 `request_id` 的真实运行过程，且缺少持续漂移校验。\n\n上次收口的下一步是：**抽取机器可读 JSON、增加 CI 漂移闸门、标注“静态推断/金样已验证”证据态，再叠加请求级时间线。**\n\n### 3. 其他仓库状态\n\n| 仓库 | 当前情况 |\n|---|---|\n| `ctp_common` | 与远端同步；有 4 个 CMake 文件各增加 1 行，尚未提交 |\n| `ctp_workspace_sdk_ts` | `develop` 与远端同步；有 9 个 tracked 文件修改，约 `+410/-52`，另有部署文档 |\n| `ctp_workspace_mcp` | `develop_zhyl` 工作区干净，HEAD 为 `6d85099`，最新改动是放开 `paste_text` |\n| `ctp_client/ctp_sdk_usb` | 工作区干净，与上游同步 |\n\nWebSDK/eCloud 联调指南记录已经打通：\n\n**真实登录 → 席位列表 → CAG WSS 认证 → WebRTC 建联 → 画面与输入。**\n\n相关本地源码和 `ctp-websdk-local-bundle.zip` 均存在；但 MCP 远程登录源码改动仍保存在 stash `websdk-mcp-remote-login-impl-20261223`，当前 MCP 分支并未直接携带这批工作区改动。指南中的分支名也与当前实际分支不同，交付时需要以实际代码和 bundle 为准。\n\n### 4. 验证缺口\n\n已有历史证据：\n\n- 12 月 18 日：V4.9 的 `write → cmd → read` 链路打通；当时 PowerShell 仍返回 `7341033`，该结论不能直接代表当前版本。\n- 12 月 21 日：Windows Release 构建通过，但 Windows 自动化测试、Linux、MCP 运行验证均未执行，也未打包部署。\n\n这些记录都早于当前 HEAD 和现有未提交改动，**不能作为当前代码的最终验收证据**。本轮只检查了状态，没有重新构建或运行测试。\n\n建议后续顺序是：先拆分并登记 Agent 混合改动、更新设计基线；再完成图谱 JSON 与漂移校验；最后按 `ctp_ai/autotest` 和 `ctp_build` 标准流程补当前代码的 Windows/Linux 与 MCP/SDK 验证。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
