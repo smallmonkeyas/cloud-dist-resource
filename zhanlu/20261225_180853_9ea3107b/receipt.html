@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-25 18:08:53 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"湛卢目前没有直接发送个人微信消息的内置工具。**最简单、稳定的方案是使用「企业微信群机器人 Webhook」**，在任务完成或失败后调用一次 HTTP 请求。\n\n## 推荐方案：企业微信群机器人\n\n### 1. 创建机器人\n\n在企业微信群中：\n\n**群设置 → 群机器人 → 添加机器人 → 复制 Webhook 地址**\n\n地址通常类似：\n\n```text\nhttps://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxxx\n```\n\nWebhook 相当于发送凭证，不要提交到 Git、写入前端代码或发到聊天中。\n\n### 2. 配置到本机环境变量\n\nWindows PowerShell：\n\n```powershell\n[Environment]::SetEnvironmentVariable(\n    \"WEWORK_WEBHOOK_URL\",\n    \"<你的机器人 Webhook>\",\n    \"User\"\n)\n```\n\n设置后重新打开终端或 IDE。\n\n### 3. 任务完成时发送通知\n\n```powershell\n$message = @{\n    msgtype = \"text\"\n    text = @{\n        content = \"CTP 任务已完成`n结果：构建成功`n时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')\"\n    }\n} | ConvertTo-Json -Depth 5\n\nInvoke-RestMethod `\n    -Uri $env:WEWORK_WEBHOOK_URL `\n    -Method Post `\n    -ContentType \"application/json; charset=utf-8\" `\n    -Body ([System.Text.Encoding]::UTF8.GetBytes($message))\n```\n\n返回以下内容表示成功：\n\n```json\n{\n  \"errcode\": 0,\n  \"errmsg\": \"ok\"\n}\n```\n\n实际接入时，将这段调用放在构建、测试或自动化任务的末尾，并根据任务结果发送“成功/失败”、耗时和报告位置。不要在通知中携带密钥、账号、命令正文或敏感日志。\n\n## 如果要通知到个人微信\n\n个人微信没有通用的官方群机器人 Webhook，通常有三种选择：\n\n1. **企业微信应用消息**：适合企业内部通知，需要 `corpid`、应用凭证及接收成员配置。\n2. **微信服务号订阅通知/模板消息**：需要认证服务号、用户关注及相应接口权限。\n3. **企业微信消息在微信侧接收**：取决于企业微信配置和账号实际可用的接收能力。\n\n不建议使用微信 Hook、模拟登录或非官方协议机器人，存在账号封禁、凭据泄露和合规风险。\n\n对于当前 CTP 项目，默认采用**企业微信群机器人 + 本机环境变量 + 任务末尾调用**即可；湛卢的自动化通知本身只负责产品内通知，不等同于微信通知。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
