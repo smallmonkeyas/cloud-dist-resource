@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-28 19:08:14 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"理解，你说的“配置”更准确地说是**代码内的业务策略和执行规则集中管理**，不一定要求运行时修改，也不一定进入 `ConfigManager`。\n\n这个方向更适合当前 Guest Tool。关键不是建一个 `guest_tool.ini`，而是让每项规则都有**唯一、明确的代码所有者**。\n\n## 建议的集中方式\n\n| 策略类别 | 建议所有者 | 集中内容 |\n|---|---|---|\n| 工具目录与默认策略 | `GuestToolRegistration` / `CToolCapabilityRegistry` | 工具名、cap/action、Schema、默认/最大期限、是否支持输出 |\n| 调度与缓存策略 | `CToolScheduler` 现有的限额区 | 运行额度、队列预算、记录数、缓存、TTL |\n| Shell 执行规则 | 各进程的 `CProcessExecutor` / `CProcessHandler` 附近 | program descriptor、固定开关、argv/env/cwd 规则 |\n| 结果与错误契约 | `CToolMessageParser` 的结果构造区域 | 状态—错误码—默认文案—原因及合法组合 |\n| 工作区策略 | `CToolProcess::ResolveWorkspace` 附近 | 默认基目录、`CtpGuestTool` 子目录、路径校验和任务内固定语义 |\n| 公共线协议 | `ctp_common` 现有协议头 | 52B Header、cap/action/status、错误码数值、公共大小约束 |\n\n这样不是把所有常量放进一个大类，而是**按职责形成几个小而清晰的策略中心**。\n\n## 具体可改造点\n\n### 1. 期限统一由注册表持有\n\n目前 Registry 已有：\n\n```cpp\ndefaultMs\nmaximumMs\n```\n\n但 File/Process Executor 又各自写了一遍默认值和最大值。\n\n更合理的方式是：\n\n- 注册表负责声明期限；\n- Scheduler 负责归一；\n- Executor 只消费归一后的 `context.deadlineMs`；\n- 用户侧只保留不信任 IPC 的防御上限。\n\n这样调整期限时不需要同时修改三处，结构也更符合现有设计，不需要新增配置类。\n\n### 2. Shell 规则改成声明式 descriptor\n\n现在 `cmd/sh/bash/powershell` 的程序名、开关、参数校验分散在多个 `if/switch` 中。\n\n每个进程各自使用一张表即可：\n\n```text\nprogram_id\n允许的执行类型\n固定 argv 前缀\n正文位置\n是否允许附加参数\ncwd 规则\n可执行文件解析方式\n```\n\n收益是：\n\n- 一眼看清每个程序允许什么；\n- 新增程序不需要修改多个分支；\n- main 和 user 仍各自持有表，不跨进程共享业务源码；\n- PowerShell 固定注入参数不会被调用方覆盖。\n\n### 3. 错误码不动数值，集中“结果配对规则”\n\n`ctp_errors.h` 已经是数值唯一来源，不需要再集中一次。\n\n真正应该集中的是：\n\n```text\n动作 + 阶段 + 原因\n→ ToolStatus\n→ ErrCode\n→ 默认 message\n→ 是否可重试\n```\n\n可以放在 `CToolMessageParser` 的结果构造区域，用一张静态契约表和统一校验函数表达。\n\n这样比当前多个 `switch`、`AddError`、`FileError`、`Failure` 分别判断更容易审核，也能直接生成金样测试。\n\n### 4. Browser 动作改成一张动作表\n\n用户进程内现在同时维护：\n\n- Route 注册；\n- action → shortName；\n- 是否需要运行实例；\n- Service 中的长 `if/else` 分发。\n\n可以统一成：\n\n```text\naction / shortName / needsRunning / handler\n```\n\n`launch/status/shutdown` 保留特殊处理，其余动作表驱动。\n\nmain 的 Schema 仍独立维护，用遍历测试验证两边 28 个动作一致，不跨进程复用实现。\n\n### 5. 工作区策略集中，但不必立即抽象新类\n\n当前 `CToolProcess::ResolveWorkspace` 已经是工作区唯一解析点，这本身是合理的。\n\n后续只需把相关规则放在同一策略区域：\n\n```text\n默认基目录：DocumentsLocation\n子目录：CtpGuestTool\n是否允许自定义基目录\ncanonical/链接/ACL 校验\n任务内不可变\n配置变化只影响新任务\n```\n\n如果仍只有一个消费者，就保留在 `CToolProcess` 附近，**没必要为了“看起来有架构”再创建全局 WorkspaceManager**。\n\n### 6. 数值限制按语义集中，而不是按数值集中\n\n例如：\n\n```text\nFILE_PAGE_RAW_BYTES\nOUTPUT_EVENT_BYTES\nDELEGATE_OUTPUT_CHUNK_BYTES\nIPC_PAYLOAD_BYTES\n```\n\n即使都为 16 KiB，也应分别表达职责。\n\nBase64 上限则通过原始页大小推导，避免 File 页、读写 Base64 和截图预算分别手写。截图预算与 File 分页预算必须分开。\n\n## 最终结构应是\n\n```text\n公共协议常量\n    └── ctp_common：数值和线格式\n\nmain_service\n    ├── Registration：工具目录与期限\n    ├── Scheduler：调度、额度和缓存策略\n    ├── ProcessExecutor：Shell 执行规则\n    └── ToolMessageParser：结果与错误契约\n\nuser_session\n    ├── CToolProcess：工作区和委托策略\n    ├── ToolTaskContext：JSON 基础校验\n    ├── ProcessHandler：Shell 复核规则\n    └── Browser 动作表：路由与执行映射\n\nsys_helpers\n    └── 只保留平台原子事实\n```\n\n## 不建议的做法\n\n- 建一个包含所有数字和字符串的 `GuestToolConfig` 大类；\n- 把所有 JSON 字段、4 KiB、16 KiB、TTL 都常量化到全局；\n- 为了去重再建 main/user 共享业务目录；\n- 把错误码变成运行时可编辑值；\n- 把停止策略重新放回系统抽象层；\n- 只有一个消费者时也强行新增 Manager 或公共组件。\n\n**按这个口径，优化重点是“策略集中、表格驱动、结果契约单源、进程内复用”，而不是“配置热更新”。这更符合你要求的可读性、结构清晰和长期维护成本下降。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
