@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-28 16:32:54 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 评估结论\n\n**可以做到有依据的精简和提质，但不能现在承诺“所有代码删除 50%，同时功能完全不变、质量有保证”。**\n\n更准确的判断是：\n\n- **局部模块减少一半代码有可能**，尤其是多套版本资源、重复停止编排、无关 ZIP 重写和重复 HTTP 基础设施。\n- **全部代码机械减半没有可行性依据**，其中还包含已推送但尚未完整盘点的代码、平台原子实现、协议状态机、错误分支、测试、文档和二进制。\n- “功能不变”和“错误处理更明确”有时相互冲突：当前部分实际行为与文档契约并不一致，修正错误语义本身就会改变对外行为。\n- 质量保证只能由构建、回归和运行证据证明，不能由一次审核或代码行数下降直接承诺。\n\n## 各目标的可保证程度\n\n| 目标 | 评估 |\n|---|---|\n| 删除 50% 代码 | **全量不能承诺；局部可以评估** |\n| 功能不变 | 可以通过行为金样尽量保证，但需先决定保留“实际行为”还是“文档契约” |\n| 结构更清晰 | 可以，但必须遵守 CTP 分层和进程边界，不能靠跨进程共享源码去重 |\n| 错误处理更明确 | 可以，但通常需要增加明确分支、诊断和测试，净代码行数不一定下降 |\n| 质量有保证 | 可以建立验证门禁，不能在缺少测试时作绝对保证 |\n\n## 当前较有把握的精简方向\n\n### 1. 版本资源三套机制收敛为一套\n\n这是最适合精简的区域：\n\n- 删除重复 `VERSIONINFO`；\n- 统一 `ctp_add_version_resource`、`CtpStampVersionInfo` 和 Agent 私有版本桩的职责；\n- 统一 `VERSION`、MSI、PE 的版本来源；\n- 统一时间戳生成和增量依赖。\n\n能够同时减少代码、消除配置分裂并提高可维护性，但涉及 `ctp_agent`、`ctp_common` 和关联构建模板，不能只删除调用方。\n\n### 2. 停止策略按进程边界去重\n\n可以保留：\n\n- 系统抽象层的 `QueryTreeState()`、`RequestTreeTermination()` 等原子能力；\n- 每个业务进程各自唯一的停止策略入口。\n\n但不能为了减少约 50 行重复代码，再让 `user_session` 编译 `main_service` 的 `.cpp`，也不能回流到已明确否定的 `sys_helpers/common`。这里应当接受少量合规重复。\n\n### 3. WebSDK 删除与主线无关或重复的实现\n\n较明显的候选包括：\n\n- 无关的 ZIP STORE 重写，评估恢复成熟 JSZip；\n- 重复实现的代理 HTTP 超时、错误映射和响应解析；\n- 无消费者的重复脚本和 vendor 文件；\n- 不应进入浏览器的直连密钥路径。\n\n但其中安全整改会改变凭证交付方式，不能简单理解为“功能不变的纯删除”。\n\n### 4. 文档和生成物单独瘦身\n\nDOCX/Markdown、SVG/PNG、历史复测材料可以归档或去重，但这减少的是仓库维护成本，**不能计入运行代码减半的成果**。\n\n## 不能直接以删除为目标的区域\n\n- Scheduler 的任务状态机、原终态和防重逻辑；\n- 进程树查询、停止证明和平台原子实现；\n- ServiceBus、IPC 及协议编解码；\n- 参数校验、授权、安全边界和错误分类；\n- 现有回归测试及需要补充的金样；\n- 没有源码和构建证据的二进制；\n- 尚未完成消费者反查的已推送公共接口。\n\n这些区域看起来可能“重复”或“冗长”，但不少分支分别处理取消、超时、迟到证据、重放和兼容行为，删除后很容易破坏隐性契约。\n\n## 若后续实施，必须先完成的基线工作\n\n1. **确定统计口径**：一半是指当前未推送增量、指定模块，还是所有仓库全部代码；文档、测试、生成物和二进制是否计入。\n2. **区分三层代码**：已推送发布基线、未推送提交、暂存/未暂存工作区，不能混成一个大 diff 直接删除。\n3. **冻结行为契约**：明确哪些现有行为必须保留，哪些属于已确认缺陷，尤其是 Scheduler 输出状态、Shell 参数和版本信息。\n4. **先补金样和回归**：进程停止、查询/重放、裁剪、Shell 参数、版本资源和真实 SDK/MCP 链路。\n5. **按独立主题小批处理**：每批只处理一个责任边界，前后运行同一组测试；已推送代码通过新提交/MR演进，不直接改写历史。\n6. **验收以证据为准**：CTP 治理检查、Windows/Linux 构建、协议金样、真实运行和部署回归全部通过，才能给出相应质量结论。\n\n**最终评估：可以承接“消除重复、明确责任、统一错误语义”的精简工作，但不建议把“全部代码减半”作为硬指标。应以功能契约和验证门禁为主，代码行数下降作为结果，而不是反过来。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
