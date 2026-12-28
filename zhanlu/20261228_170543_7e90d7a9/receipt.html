@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-28 17:05:42 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已完成你指定范围的完整审核，包括库上实现、当前未推送提交、暂存/未暂存、关联工作树、系统抽象、协议和测试，再给出以下评估。\n\n# 一、先明确“你的代码”到底是多少\n\n当前主服务和用户侧 Guest Tool：\n\n| 范围 | 当前总行数 | 你在库上的提交行 | 当前未提交行 | 其他作者 |\n|---|---:|---:|---:|---:|\n| `guest_tool_module` + `processor_tool` | 14,230 | 8,020 | 390 | 5,820 |\n| 进程/文件系统抽象 | 2,328 | 2,134 | 77 | 117 |\n| 合计 | 16,558 | 10,154 | 467 | 5,937 |\n\n因此，按逐行归属计算，你当前相关的生产代码约为 **10,600 物理行**，其中还包含头文件、注释和必要契约说明。\n\n之前提到的这些内容没有计入你的精简指标：\n\n- 浏览器执行体主要属于 `zhangjiaxiang`；\n- 截屏等也有 `zhangchenkang` 的实现；\n- `CtpProcessManager`、ServiceBus、通道和公共协议是多消费者共享代码；\n- 旧 `application/window` 是另一工作树中的历史功能，不属于当前生产实现，且协议和数值精度不兼容。\n\n**你的“减半”实际意味着安全删除约 5,300 行。当前完整审核没有找到支持这一删除量的依据。**\n\n# 二、目前能明确识别的精简空间\n\n## 1. 较低行为风险：约 347 行\n\n- `examples/GuestToolUsageExample.cpp`：345 行，不进入生产 CMake。\n- 重复 include、无效局部赋值：约 2 行。\n\n但示例仍被接入文档引用，删除需要同步改文档。它减少的是仓库维护量，**不缩小生产二进制，也不证明运行结构更清晰**。\n\n## 2. 需要产品或架构决策：约 200–400 行级\n\n- `CAuditEventAdapter`：202 行及 Scheduler/Module 调用点。\n  - 当前无 Sink、无 `BeforeDispatch`，没有真实审计输出或阻断行为。\n  - 可以拆除，但会失去二期 Hook，不能仅删两个文件。\n- `artifactRef` 休眠侧通道：\n  - 当前无生产者，查询和重放处理还不完全一致。\n  - 需要先确认仓外 Executor 是否使用。\n- `ToolEntry::description/result` 等无消费者元数据：\n  - 当前只写不读，可以删除，也可以选择接入真实结果校验。\n- 小型去重、死分支、重复二态解析、重复期限归一和用户进程内第三层根目录检查。\n\n这些全部计入后，仍然是**数百行级**。\n\n## 3. 综合判断\n\n把示例、空审计、休眠字段和小型去重全部考虑进去，目前可逐项论证的是约 **550–800 行级**，不是精确承诺，更不包括未查明的“未来可能重复”。\n\n这与约 5,300 行的减半目标差距明显。并且其中相当一部分需要产品决策，不属于无风险直接删除。\n\n# 三、哪些看似大文件，不能按行数压缩\n\n## Scheduler / Delegate\n\n`CToolScheduler` 有 45 个成员函数，主要表达：\n\n- 两阶段接纳和防重；\n- 排队、执行期限和运行额度；\n- 原终态与停止证明分离；\n- UNKNOWN 等证明；\n- 输出连续性、裁剪和分页；\n- 重放、断线和停机；\n- 缓存记账和 TTL。\n\n可以按职责拆成多个 `.cpp`，改善导航和评审，但**拆文件不会显著减少行为代码，也不应删除这些状态字段**。\n\n`CToolSessionDelegate` 中的以下字段也不是重复：\n\n- `sendStarted`\n- `started`\n- `startReported`\n- `waitingProof`\n- `cancelQueued`\n- 输出断裂与传输错误状态\n\n它们分别描述传输、真实执行、事件入队和停止证明。\n\n## 双进程停止策略和参数校验\n\n两份 `ProcessTreeStopPolicy` 核心逻辑一致，但目前已通过同一组契约测试证明行为一致。不能为了省约 100 行恢复跨进程 include 或编译另一进程源码。\n\n同样，主服务和用户 Handler 的参数复核属于两个信任边界，不能因文本相似删除一侧。\n\n## 系统抽象\n\n`CtpControlledProcess`、`CtpPathUtils` 包含真实 OS 差异、文件对象、链接、原子写入和进程停止语义。\n\n可以审查哪些业务策略应上移，但这是**职责重构**，不是直接删除代码。公开导出的 `StopTree()`、`IsRunning()`、路径验证接口还涉及仓外 ABI 风险。\n\n# 四、当前首先要处理的是功能闭环，而不是删减\n\n完整审核发现了多个会直接破坏“功能不变、质量有保证”的问题。\n\n## 你的核心代码\n\n1. **终态事件背压后任务悬置**  \n   `CProcessExecutor.cpp:669-679`：`PostCompleted()` 失败后没有重试或重新入队，任务可能永久等待。\n\n2. **UNKNOWN 补证来源被销毁**  \n   `CProcessExecutor.cpp:849-893`：五分钟补证耗尽后删除任务和受控对象，主控却继续等待真实证明，无法再闭环。\n\n3. **未建账取消可能让原 Invoke 无声消失**  \n   `CToolScheduler.cpp:894-903`：先移除 pending Invoke，再尝试建账；容量不足时只给取消方返回 BUSY，原请求既没有取消终态，也没有明确未受理回包。\n\n4. **断线/停机跳过 UNKNOWN 等证明任务的取消传播**  \n   `CToolScheduler.cpp:1227-1252`：使用 `!IsTerminal` 筛选，遗漏仍需实际停止的 UNKNOWN 任务。\n\n5. **Linux 进程组不等于整棵进程树**  \n   后代通过 `setsid`、double-fork 脱离后，仍可能把“初始进程组为空”误判为整树停止。\n\n6. **其他明确问题**\n   - `USE_QT_SIGNAL_NOT_MODULEBUS=ON` 时模块初始化失败并可能阻断主服务；\n   - 非活动会话请求可能静默丢弃、没有错误回包；\n   - 显式 `cwd` 和用户侧参数缺少孤立 UTF-16 代理项校验。\n\n## 关联执行链\n\n还发现 Screen 取消无完成事件、截图快速回包竞态、Browser 超时未确认却返回停止等问题。它们主要属于其他作者的代码，**不计入你的精简指标**，但会影响整条 Guest Tool 功能基线，需要单独归属处理。\n\n这些缺陷意味着：即使只做静态精简，也不能宣称当前功能和质量已经有保证。修复它们还需要新增状态处理和测试，最终净行数可能上升。\n\n# 五、合理的实施目标应是这三层\n\n## 第一层：先恢复可验证的功能闭环\n\n优先建立以下金样：\n\n- `PostCompleted`、首次 UNKNOWN、`StopConfirmed` 的背压重试；\n- UNKNOWN 迟到证明和证明来源存续；\n- 未建账取消与容量耗尽；\n- UNKNOWN 等证明时断线/停机；\n- Linux 进程组逃逸；\n- Screen 取消；\n- `command/argv`、默认 `cwd`、Unicode 和原始字节防重；\n- 查询、重放、裁剪及双流输出完整性。\n\n## 第二层：做有证据的小规模精简\n\n按独立变更处理：\n\n1. 示例迁移或删除；\n2. 空审计是否退役；\n3. 休眠字段和无消费者元数据；\n4. 小型重复校验与死分支；\n5. Scheduler 机械分文件，保持类和锁所有权不变。\n\n每一步都应运行同一组前后对照测试，不以单次大删除作为目标。\n\n## 第三层：再评估还有多少重复\n\n只有完成第一、二层后，才能判断 UNKNOWN 状态机、结果构造和文件路径流程是否还有进一步合并空间。现在预先承诺比例不可靠。\n\n# 六、已有验证证据与边界\n\n- 最新两份停止策略已通过定向架构检查，Guest Tool 的跨进程源码依赖已移除。\n- 新增的 `tests/guest_stop_policy` 已在独立临时构建目录实际运行：\n  - `guest_stop_policy_main`：Pass\n  - `guest_stop_policy_user`：Pass\n- 但这只证明两份策略在替身事实下行为一致：\n  - 不验证真实 Windows Job/Linux 进程组；\n  - 不验证 Scheduler、Delegate 和端到端回包；\n  - 测试文件目前仍未跟踪，也未接入标准测试树。\n- 尚未执行 Guest Tool 全量 Windows/Linux 构建、协议金样和端到端回归。\n\n# 最终评估\n\n**可以承接你的 Guest Tool 代码精简和提质工作，但当前证据只支持“修复功能闭环 + 数百行级精简 + 结构性拆分”，不支持承诺“你的相关代码删除一半且功能不变、质量有保证”。**\n\n如果坚持约 50% 的硬指标，就只能通过删除能力、删除必要错误分支、删除注释/文档或合并不该合并的进程边界来实现，这与“功能不变、结构更清晰、错误处理更明确”相冲突。合理目标应是先恢复正确性，再以逐项证据证明每一行删除都是安全的。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
