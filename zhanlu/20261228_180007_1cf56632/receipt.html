@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-28 18:00:07 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 结论\n\n**不能保证改造后代码量减半。**\n\n基于最新 `HEAD=77417a48` 的全量审核，我能给出的最大净减行预算是：\n\n| 统计口径 | 最大净减预算 | 比例 |\n|---|---:|---:|\n| **生产代码**，不把新增测试计入分母 | **约 2,620 行** | **24.1%** |\n| **包含必需新增测试的全量代码** | **约 1,620 行** | **14.7%** |\n\n这两个数字都是**有源码依据的上限估算，不是实现保证**。较稳妥的目标是生产代码净减约 **1,060～1,760 行**；把测试也计入后，保守方案的总代码量反而可能增加。\n\n---\n\n## 一、核算范围\n\n本次用于重构预算的 A～G 生产代码共 **10,866 行**，包括：\n\n- Guest Tool 注册、Schema、准入和协议解析；\n- 主模块、审计、结果发送和独立示例；\n- Scheduler、SessionDelegate；\n- ProcessExecutor、ProcessHandler 和双进程停止策略；\n- CToolProcess、File 双侧实现；\n- ControlledProcess、PathUtils 等直接相关系统抽象。\n\n不包括：\n\n- 主要属于其他作者的 Browser/Screen 执行体；\n- 文档、图片和历史备份工作树；\n- 多消费者共享的 ServiceBus、通道和公共协议；\n- 与当前 Guest Tool 无直接消费者的 `CtpProcessManager`。\n\n现有停止策略测试及说明共 **166 行**，全部保留，不作为减行来源。\n\n---\n\n## 二、逐域最大净减预算\n\n“净减”已经扣除了修复现有缺陷预计需要增加的生产代码。\n\n| 区域 | 当前行数 | 保守净减 | 激进净减上限 | 主要改造方式 |\n|---|---:|---:|---:|---|\n| A：Registration / Registry / PolicyGate / Parser | 1,462 | 100～180 | **280** | 声明式登记助手、统一进程内 JSON 校验、简化解析辅助函数 |\n| B：Module / Audit / ResultSender / 示例 | 1,470 | 530～620 | **750** | 退役空审计、迁移非生产示例、统一结果发送入口 |\n| C：Scheduler | 1,705 | 160～270 | **420** | 收敛接纳状态转换、结果构造、缓存记账和重复清理 |\n| D：SessionDelegate | 941 | 80～160 | **260** | 统一事件装配和字段校验，保留 IPC 背压与证明状态 |\n| E：ProcessExecutor / Handler / StopPolicy | 1,738 | 80～210 | **350** | 整理双进程各自状态机、输出和错误构造，修复 UNKNOWN 补证 |\n| F：CToolProcess / File | 1,261 | 50～150 | **260** | 收敛委托解析、补证状态、文件期限和错误映射 |\n| G：ControlledProcess / PathUtils | 2,289 | 60～170 | **300** | RAII、启动回滚、错误保存和平台内部辅助函数 |\n| **合计** | **10,866** | **1,060～1,760** | **1,530～2,620** | |\n\n### 预算中比较敏感的两项\n\nB 类包含：\n\n- 空审计实现：202 行及调用点；\n- 非生产示例：345 行。\n\n如果这两项目都保留，**生产净减上限从 2,620 降为约 2,073 行**。\n\n仓外 ABI 不明确的公开接口清理，预计另外约 40～55 行，**没有计入任何上限**。\n\n---\n\n## 三、把质量保证所需测试计入后\n\n当前基本没有 Scheduler、Delegate、Tool RPC、双进程执行链的系统回归。要证明“功能不变、质量有保证”，预计需要新增约 **1,000～1,620 行测试**，覆盖：\n\n- 固定头、端序、重复键、深度和大小边界；\n- `command/argv` 兼容、原始字节防重；\n- 待建账取消、容量耗尽、断连和停机；\n- UNKNOWN 补证、迟到证明和背压；\n- 输出分页、缺口、裁剪、重放；\n- Windows Job、Linux 进程组和真实文件对象边界。\n\n以 A～G 加现有停树测试共 **11,032 行**为原始基数：\n\n| 方案 | 生产净减 | 新增测试 | 全量净减 |\n|---|---:|---:|---:|\n| 保守 | 1,060～1,760 | +1,000～1,620 | **-560～+760** |\n| 激进 | 1,530～2,620 | +1,000～1,620 | **-90～+1,620** |\n\n负数表示总代码量增加。因此：\n\n- **只看生产代码，最大净减约 2,620 行。**\n- **把质量保证所需测试也计算进去，最大净减约 1,620 行。**\n- 保守实施时，不应承诺总代码量一定下降。\n\n---\n\n## 四、为什么达不到减半\n\n要实现 50%，A～G 生产代码需要净减约 **5,433 行**，是目前激进上限的两倍以上。主要限制不是写法冗长，而是行为本身：\n\n1. `m_admissions`、`m_tasks`、终态、UNKNOWN、停止证明分别表达不同并发状态。\n2. 原始 `payloadBytes` 与归一化参数分别承担防重和执行职责。\n3. 双进程参数复核属于两个信任边界，不能合并删除。\n4. 两份 `ProcessTreeStopPolicy` 不能恢复跨进程源码复用。\n5. Scheduler 与 Delegate 的双层输出连续性检查分别处理 IPC 背压和缓存空洞。\n6. Windows/Linux 的进程、路径和文件对象操作不能用简化跨平台代码替代，否则会损失真实停止证明和 TOCTOU 防护。\n7. 旧 `argv`、Browser boolean、错误码和结果字段属于兼容契约。\n8. 修复终态重试、UNKNOWN 补证、取消原子性等已知缺陷需要新增代码，已经计入净减成本。\n\n此外，不能通过删除注释、测试、文档或压缩 CTP 要求的括号风格来凑行数。\n\n---\n\n## 五、合理的工程目标\n\n建议将目标定为：\n\n1. **第一阶段：生产代码净减约 1,060～1,760 行**，同时完成缺陷修复和表征测试。\n2. **第二阶段：充分验证后冲刺约 2,620 行上限**。\n3. 每完成一个功能域就重新测量行数和运行同一组金样，不预先承诺最终比例。\n4. 验收顺序为：行为正确 → 错误明确 → 结构清晰 → CTP 规范与回归通过 → 最后统计净减行。\n\n旁路审核方面，本次只调用了 Codex 一路；因外层等待超时，未生成正式报告或证据文件，**没有采纳任何旁路结论**。以上数字来自主线程对最新源码的逐项预算。\n\n本次仍然只是评估，未修改任何代码。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
