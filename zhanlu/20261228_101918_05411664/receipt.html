@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-28 10:19:18 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 审核结论\n\n固定审核提交 `b2c82393d9af6d4fb8c2833599aff1b80394bba0`，未使用当前工作区后续版本，未修改文件或执行 Git 写操作。发现以下主要问题。\n\n### 1. 阻断：文档把“裁剪后保留原错误码”写成现行保证，但提交内代码仍会覆盖原错误码\n\n**文档证据**\n\n- `Guest Tool 演进实施计划.md:12-13` 明确将“`TrimRecordResult`、`ProcessStatusQuery`、`SendStoredResult` 裁剪不得覆盖原失败码”列为待实施的“既有契约修复”。\n- 以下文档却把该目标写成了确定行为：\n  - `Guest Tool Executor 设计文档.md:1510`\n  - `Guest_Tool_SDK接口说明文档（含MCP约束说明）.md:854`\n  - `Shell 与文件工具实现方案.md:543`\n  - `Guest Tool MCP 对接说明.md:77`\n\n  原文均包含类似表述：“原任务已失败、被拒绝、超时或结果未知时……必须保留原终态及其原始错误码；详情裁剪不能用 `7341042` 覆盖原错误。”\n\n**提交内代码反证**\n\n- `CToolScheduler.cpp:81-93`：`TrimRecordResult` 设置 `record.cacheTrimmed = true`。\n- `CToolScheduler.cpp:875-879`：状态查询在裁剪后选择 `ERR_TOOL_OUTPUT_EXPIRED`，不再使用 `record.errorCode`。\n- `CToolScheduler.cpp:1390-1397`：重放同样采用  \n  `record.cacheTrimmed ? Ctp::ERR_TOOL_OUTPUT_EXPIRED : record.errorCode`。\n\n**理由**\n\n原状态为 `5/6/8/9` 时，裁剪后的查询或重放会用 `7341042` 替换原错误码，直接违反上述文档保证，还可能丢失超时与执行未知等关键区别。这些文档不能作为提交时点的当前回包金样；若其定位是目标契约，必须明确标为待修目标，而非现行行为。\n\n---\n\n### 2. 阻断：`output_complete` 缺字段的处理与文档契约直接相反\n\n**文档证据**\n\n- `Guest Tool 演进实施计划.md:12`：“输出完整不能由无错误推断。”\n- `Guest Tool Executor 设计文档.md:1811`、`Guest_Tool_SDK接口说明文档（含MCP约束说明）.md:483`、`Shell 与文件工具实现方案.md:721`：“缺少任一证明不得标 1。”\n- `Guest Tool MCP 对接说明.md:150`：“MCP 不得把标志缺省或单页空内容当作完整。”\n- `Guest Tool 演进总体设计.md:157`：“缺字段不是证明。”\n\n**提交内代码反证**\n\n`CToolScheduler.cpp:1005-1009`：\n\n> `output_complete 缺失按完整处理`  \n> `const bool outputComplete = completeValue.isUndefined() || ...`\n\n随后 `CToolScheduler.cpp:1029-1033` 以该初值计算 `deliveryComplete`，并重新写入公开的 `output_complete` 0/1。\n\n**理由**\n\n代码在缺少执行端完整性标志时以 `true` 为起点，而文档要求缺字段绝不能视为完整，属于明确的契约冲突。该结论来自静态代码路径核对，未声称已完成端到端触发复现。\n\n---\n\n### 3. 需整改：实施计划的代码基线与“尚未修改代码”状态在同提交内失真\n\n- `Guest Tool 演进实施计划.md:6-7`：\n  > `feature/guest-tool-executor @ 14043b2`  \n  > `设计实施计划，尚未修改代码`\n- 同文件 `:36` 又称：\n  > “代码实现及发布由后续独立任务执行。”\n\n但同一个 `b2c82393` 提交已经包含：\n\n- 修改 `CProcessExecutor.cpp`、`CProcessHandler.cpp`\n- 新增 `src/system_abstraction/sys_helpers/common/CtpControlledProcessCommon.cpp`\n- 修改 Windows/Linux `CtpControlledProcess.cpp`、公共头文件及 CMake\n\n提交说明本身也写明“保存 Guest Tool 进程树停止确认与执行链路当前实现”。\n\n此外，`Guest Tool 错误码统一管理方案.md:6` 又使用另一基线“`89ef56c` + 工作区未提交改动”。\n\n**理由**\n\n即使这些文字记录的是文档起草时状态，它们作为 `b2c82393` 的快照内容已不能描述该提交。不同文档还引用不同代码基线及未提交状态，导致审核和回包金样无法稳定复现。\n\n---\n\n### 4. 需整改：历史进程设计混入“当前契约”及非法线上示例\n\n`进程执行详细设计文档.md:5` 虽声明“历史设计，不是现行接口规范”，但正文并未保持一致的历史定位：\n\n- `:485`：“以下为当前公共契约。”\n- `:133-143` 成功应答示例包含：\n  - `\"status\": 4`\n  - `\"error_code\": 0`\n  - `\"output_complete\": true`\n- `:543-550` 终态查询示例再次在 `status=4` 下包含 `error_code:0`。\n\n这与当前 SDK 文档 `:389-391` 的“状态 4、7 省略错误字段、二态标志只接受整数 0/1”冲突；提交内 `CToolMessageParser.cpp:334-353` 也只在状态 `5/6/8/9/10` 时生成错误字段。\n\n**理由**\n\n问题不是保留历史方案本身，而是同一文档同时宣称“历史”“当前”，并提供与现行 Schema 相反的可复制示例，容易误导接入实现。\n\n---\n\n### 5. 需整改：两篇文档整体超出 `CTP-DOC-003` 的设计内容边界\n\n- `Guest Tool 演进实施计划.md:9-24` 是开发顺序和发布批次，`:25-35` 是回归门槛、交付清单。\n- `Guest Tool 错误码统一管理方案.md:176-200` 是迁移批次和验证计划，`:202-221` 是旁路审核过程记录，`:223-230` 是待决策事项。\n\n`CTP-DOC-003` 明确规定设计文档不写开发顺序、验收清单、测试用例及来源过程。这两篇不是局部夹杂少量过程文字，而是主体内容均属于实施和评审过程材料。\n\n---\n\n### 6. 提示：日期与 Mermaid 提示存在批量性 `CTP-DOC-006` 缺项\n\n- 更新日期未精确到小时：\n  - `Guest Tool Executor 设计文档.md:5`\n  - `Guest_Tool_SDK接口说明文档（含MCP约束说明）.md:7`\n  - `Guest Tool MCP 对接说明.md:6-7`\n  - `Shell 与文件工具实现方案.md:4`\n  - `Guest Tool 新能力接入示例.md:3`\n- 缺少规定的创建/更新日期字段：\n  - `Guest Tool 演进总体设计.md:1-8`\n  - `Guest Tool 演进实施计划.md:1-8`\n  - `Guest Tool 错误码统一管理方案.md:1-8`\n- 含 Mermaid 但未提示 `bierner.markdown-mermaid`：\n  - `Guest Tool 演进总体设计.md`\n  - `Guest_Tool_SDK接口说明文档（含MCP约束说明）.md`\n  - `Guest Tool MCP 对接说明.md`\n  - `Shell 与文件工具实现方案.md`\n\n## 其他专项核对\n\n- PowerShell 公开 `argv=[\"-Command\", 非空正文]`、服务端注入 `-NoLogo -NoProfile -NonInteractive` 并转换为 `-EncodedCommand`，与提交内 `CProcessExecutor.cpp`、`CProcessHandler.cpp` 一致。\n- `hostname/whoami/ping` 主服务本地执行、通用 Shell 委托登录用户，与提交内代码一致。\n- 文件固定工作区的现行描述与总体设计中的后续放开目标有明确区分；`query_kind=1/2` 未发现新的主要冲突。\n- 图片仅做了**自动组织检查**：新增 19 组 PNG/SVG，共 38 个文件，目录、配对和引用均正常，未发现失效设计图片引用或独立 `.mmd`。**未逐像素核对 PNG/SVG，也未逐图验证图中文字和布局。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
