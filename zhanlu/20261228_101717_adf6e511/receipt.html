@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-28 10:17:17 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 审核结论\n\n**不符合用户已明确的架构裁决，不建议按现形态合入。**\n\n发现 **1 项阻断问题**。除该架构问题外，按提交内控制流静态对照，**未发现正常对象状态下 Windows/Linux 公共化前后的返回语义回归，也未发现明确的新增功能缺陷或必然构建错误**。\n\n以下行号均指目标提交 `b2c82393`，父提交行号另行注明。\n\n## 阻断\n\n### 1. 新增 `sys_helpers/common` 承载停止流程编排，违反已裁决的系统抽象层边界\n\n**位置：**\n\n- `common/CtpControlledProcessCommon.cpp:20-52`\n- `CMakeLists.txt:80-83`\n- 配套私有接口：`include/CtpControlledProcess.h:103-109`\n\n`StopTreeWithOutcome()` 在新公共文件中负责：\n\n- 计算停止期限；\n- 预先确认进程树状态；\n- 发起终止请求；\n- 以 1ms 间隔轮询；\n- 处理超时；\n- 将请求结果和确认结果合成为 `AlreadyStopped`、`Stopped`、`Unconfirmed`。\n\n这些属于**停止流程、等待策略及结果合成**，不是平台相关的原子 OS 操作。`ConfirmTreeStopped()` 和 `StopTree()` 也属于基于平台查询/停止结果的上层包装，而非平台原子操作本身。\n\n**改动目的判断：**  \n从代码形态看，目的是消除 Windows/Linux 三份停止接口实现的重复，并统一等待及结果映射。该去重目的可以理解，但**把存量重复流程搬到 `sys_helpers/common`，不能反过来证明该公共目录及其职责扩张合理**。\n\n平台侧新增的：\n\n- Linux `RequestTreeTermination()`：`platforms/linux/CtpControlledProcess.cpp:431-448`\n- Windows `RequestTreeTermination()`：`platforms/win/CtpControlledProcess.cpp:479-490`\n\n分别封装 `kill(-pid, SIGKILL)` 和 `TerminateJobObject()`，反而更接近“平台相关原子操作”的正确方向。\n\n**整改要求：**  \n撤销新增 `sys_helpers/common` 及对应 CMake 注册，恢复原平台实现，或按已裁决边界重新设计；不能在当前公共流程落点上继续叠加修补。\n\n## 需整改\n\n除上述阻断项外，**没有发现需要单独定为“需整改”的新增功能或构建问题**。\n\n## 提示\n\n### 1. Windows 平台文件留下无实际使用的 `<chrono>`\n\n**位置：** `platforms/win/CtpControlledProcess.cpp:10`\n\n目标提交中该文件的 `std::chrono` 使用已随 `StopTreeWithOutcome()` 移走，`git grep` 对提交版本的检查只剩：\n\n```cpp\n#include <chrono>\n```\n\n这是公共化直接产生的冗余 include，不影响运行，但应在整理改动时清理。\n\n### 2. 新增文件的命名空间收尾注释与同层基准不一致\n\n**位置：** `common/CtpControlledProcessCommon.cpp:55-56`\n\n当前为两个裸 `}`；同层头文件及平台实现使用：\n\n```cpp\n} // namespace sys_helpers\n} // namespace ctp\n```\n\n仅为一致性问题；若按阻断项撤销该文件，此项自然消失。\n\n### 3. 两个业务侧文件主要是等价格式化改写\n\n- `CProcessExecutor.cpp:324-332、729-740、753-764、851-859`\n- `CProcessHandler.cpp:306-314、364-375、388-399`\n\n显式指定 `enum class StopCause : int`、`None = 0`，以及将三元表达式展开为 `if/else`，均未改变分支条件和赋值结果。\n\n**改动目的判断：** 更像是统一枚举及分支书写风格，与公共化主线关系较弱，会扩大差异范围，但不构成功能缺陷。\n\n## 返回语义核对\n\n### Linux\n\n`QueryTreeState()` 新旧映射一致：\n\n- `kill(-pid, 0) == 0` → `Active`\n- 返回 `EPERM` → `Active`\n- 主进程已退出且返回 `ESRCH` → `Stopped`\n- 其他情况 → `QueryFailed`\n\n新版本只是将返回值和 `errno` 保存到局部变量后再分支，中间没有额外调用，静态语义等价。\n\n`StopTreeWithOutcome()` 新旧结果一致：\n\n| 场景 | 返回结果 |\n|---|---|\n| `timeoutMs < 0` | `Unconfirmed` |\n| 初始已确认停止 | `AlreadyStopped` |\n| 终止请求失败，且不是 `ESRCH` | `Unconfirmed` |\n| 等待停止证明超时 | `Unconfirmed` |\n| `SIGKILL` 成功发出，随后确认停止 | `Stopped` |\n| 请求返回 `ESRCH`，随后确认停止 | `AlreadyStopped` |\n\n新增的 `pid <= 0` 检查是防御性收紧：只有破坏 `started/pid` 内部不变量时才可能与旧实现不同，正常启动路径不可达，且能避免旧代码在异常的 `pid == 0` 状态下执行 `kill(0, SIGKILL)`，不属于回归。\n\n### Windows\n\n新旧结果均为：\n\n| 场景 | 返回结果 |\n|---|---|\n| 参数为负、未启动或 Job 无效 | `Unconfirmed` |\n| 初始已确认停止 | `AlreadyStopped` |\n| `TerminateJobObject()` 失败 | `Unconfirmed` |\n| 等待确认超时 | `Unconfirmed` |\n| 终止请求成功且随后确认停止 | `Stopped` |\n\n等待由 `Sleep(1)` 改为 `std::this_thread::sleep_for(1ms)`，属于调度实现变化，**返回枚举映射没有变化**。\n\n`StopTree()` 在公共化前后都等价于：\n\n```cpp\nStopTreeWithOutcome(timeoutMs) != ControlledProcessStopResult::Unconfirmed\n```\n\n因此，**按静态控制流可判定正常路径返回语义等价；运行时竞争和毫秒边界行为未实测。**\n\n## Linux `setsid` 归属\n\n**属于存量，不是本提交新增。**\n\n证据：\n\n- 父提交 `3a255a4f`：`platforms/linux/CtpControlledProcess.cpp:332` 已存在 `if (setsid() < 0)`。\n- 目标提交 `b2c82393`：仍位于同一行，代码相同。\n- 对两提交执行 `git diff -G'setsid'` 无差异。\n- 历史追溯显示其由 `92dc5573`（`[V4.0.0] feat: 新增受控进程树与双路输出系统抽象`）引入。\n\n其目的是让子进程建立新的会话和进程组，从而配合后续 `kill(-pid, ...)` 管理该进程组；本提交没有改变这一行为，不应计为本次新增缺陷。\n\n## 构建与未验证项\n\n静态核对结果：\n\n- `CMakeLists.txt:80-83` 已将新公共源文件加入 `CtpSysHelpers`，Windows/Linux 分支都会编译。\n- 公共函数声明与定义匹配，原平台定义已移除，未见重复定义。\n- `git diff --check` 未报告空白错误。\n- 未发现明确的 include 缺失、命名错误或必然链接错误。\n\n但为遵守只读、不写文件要求，**未执行 configure、编译、链接或运行测试**，因此以下仍未验证：\n\n1. Windows/Linux 实际编译、链接及 DLL/SO 导出符号。\n2. 已退出、`ESRCH`、`EPERM`、非法句柄、零超时和负超时场景。\n3. 取消、 deadline、输出排空与停止确认之间的竞争行为。\n4. Windows 两种 1ms 等待方式在实际调度下的边界时序差异。\n5. 自动治理 `check` 未执行，因而没有自动规则的 scan coverage 或 `compile_verified` 结论；本次结论来自指定提交的人工静态审核。\n\n本次仅使用 `git show`、`git diff`、`git grep`、`git log` 等只读操作，未修改文件，未执行任何 Git 写操作。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
