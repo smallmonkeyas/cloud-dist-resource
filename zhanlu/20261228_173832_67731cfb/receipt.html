@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-28 17:38:32 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 结论\n\n**如果“减少一半代码量”是硬指标，同时要求功能不变、质量有保证、结构更清晰、错误处理更明确且不破坏 CTP 规范，我不能承诺做到。**\n\n**如果以功能和质量为前提，尽可能精简代码，我可以做；但依据刚才的全量审核，当前有证据支持的是数百行级精简，不是减半。**\n\n## 判断依据\n\n按逐行归属统计，你相关的 Guest Tool 生产代码约 **10,600 行**，减少一半意味着删除约 **5,300 行**。\n\n目前能够逐项论证的候选是：\n\n| 候选 | 量级与限制 |\n|---|---|\n| 独立示例 `GuestToolUsageExample.cpp` | 345 行；不进生产构建，但需同步接入文档 |\n| 空实现 `CAuditEventAdapter` 及调用点 | 202 行及调用代码；需决定是否放弃二期审计 Hook |\n| `artifactRef`、无消费者元数据和休眠分支 | 数十至百余行；需确认仓外消费者或选择接入真实校验 |\n| 小型重复、死分支、重复期限与根目录检查 | 数十至百余行；需要逐条验证错误阶段和行为等价 |\n| Scheduler 机械拆分 | 可以改善结构，但 mainly 是移动代码，不会明显降低总行数 |\n\n综合约为 **550–800 行级**，其中还有产品决策项，并非全部可以直接删除。\n\n## 为什么不能继续机械压缩\n\n以下代码都有真实行为或兼容职责：\n\n- Scheduler 的两阶段接纳、防重、期限、运行额度、UNKNOWN、停止证明和缓存记账；\n- 主服务与用户 Session 两套参数复核，属于不同信任边界；\n- 两份 `ProcessTreeStopPolicy`，不能为省约 100 行恢复跨进程源码复用；\n- 原始 `payloadBytes` 与归一化后的执行参数，分别承担防重和执行职责；\n- 输出偏移、EOF、尾偏移和 `output_complete` 的证据链；\n- 公共协议头、52B Header、大端、长度和保留区校验；\n- Windows/Linux 的进程与文件对象原子操作。\n\n这些可以通过拆分和局部提取提高可读性，但不能按行数比例删除。\n\n## 还存在一个更直接的矛盾\n\n当前代码中仍有需要先修复的功能闭环问题，例如：\n\n- 终态事件投递失败后的任务悬置；\n- UNKNOWN 补证超时后删除证明来源；\n- 未建账取消在容量不足时丢失原 Invoke；\n- 断线/停机跳过 UNKNOWN 等停证任务的取消传播；\n- Linux 后代脱离进程组后的误判；\n- Screen 取消和 Browser 超时等关联执行器问题。\n\n修复这些问题需要明确的状态处理和新增回归测试，**最终净代码量可能先增加，而不是减少**。“错误处理更明确”通常也意味着更多明确分支，而不是简单删分支。\n\n## 可以承诺的工作方式\n\n1. 先冻结现有行为与目标契约，区分必须保留的兼容行为和已确认缺陷。\n2. 先补功能闭环及协议、并发、进程树和回包金样。\n3. 按独立主题删除示例、空审计、休眠字段和真实重复。\n4. 对大文件做不改变所有权的机械拆分。\n5. 每批执行相同的 CTP 治理检查、Windows/Linux 构建、协议与运行回归。\n6. 精简完成后重新计算剩余重复，再决定是否还有下一轮空间。\n\n不能通过以下方式凑够 50%：\n\n- 删除功能、测试或必要错误分支；\n- 删除注释和文档后宣称质量提升；\n- 恢复跨进程业务源码复用；\n- 把业务编排重新塞入系统抽象层；\n- 删除旧 `argv`、Browser boolean 等兼容路径。\n\n**最终评估：硬性的“减半且全部条件同时满足”不可承诺；“在不破坏规范的前提下修复缺陷、明确错误处理、改善结构并做有证据的精简”可以承接，当前合理预期是数百行级，而不是约 5,300 行。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
