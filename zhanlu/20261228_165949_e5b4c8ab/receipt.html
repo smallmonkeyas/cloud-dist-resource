@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-28 16:59:49 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"## 收敛结论\n\n已只读覆盖 **21 个文件、4281 行**，未修改文件。核心判断：**合理的第一梯队生产精简约 347 行；连同空审计、无消费者元数据及小幅去重，可讨论约 550–650 行，但不能承诺功能不变地机械删除一半。**\n\n### 一、真实缺陷\n\n| 级别 | 位置 | 问题及影响 |\n|---|---|---|\n| **高：特定配置启动阻断** | `CGuestToolModule.cpp:211-214`；`main_service/CMakeLists.txt:26-33`；`modules_config.cpp:40、76` | `USE_QT_SIGNAL_NOT_MODULEBUS=ON` 时 Guest Tool 无条件初始化失败，框架回滚全部模块，主服务无法启动。应在 configure 时明确禁止，或补齐 Qt signal 入口。 |\n| **中：合法请求静默丢弃** | `CGuestToolModule.cpp:512-517` | 请求已可关联，但 session 为空、非活动或非普通会话时直接返回，无错误回包、无审计，客户端只能超时。除非契约明确规定静默例外，否则应返回明确的未受理错误。 |\n| **中：截图错误声明输出流能力** | `GuestToolRegistration.cpp:315` | `screen.snap_shot` 设置 `supportsOutput=true`，但截图只产生 `Completed`，没有 stdout/stderr。其 `query_kind=2` 会返回成功空页而非拒绝，可能令客户端持续轮询。此处应为 `false`。 |\n| **中：Browser 能力发布与构建事实不一致** | `GuestToolRegistration.cpp:537`；`CGuestToolModule.cpp:279-280`；`user_session/CMakeLists.txt:29-41、215-223` | `CTP_ENABLE_BROWSER_TOOL=OFF` 时用户进程已排除 Browser Handler，主服务仍登记并发布全部 28 个 `browser.*`，形成“声明支持、实际不可执行”。 |\n| **低：截图格式准入过宽** | `GuestToolRegistration.cpp:42、298` | Schema 接受 `format=1..4`，当前执行链仅接受 `1=PNG`，导致非法请求先建账、后失败。 |\n| **低：结果 Schema 已失真** | `GuestToolRegistration.cpp:144-146、307`；`CToolMessageParser.h:33-39` | `ToolEntry::description/result` 在生产中只写不读；截图 `image_base64` 仍声明 24 KiB，与实际 5 MiB RESULT 能力不一致。当前不影响运行，但未来接入校验会产生兼容问题。 |\n| **低：Schema 能力容易被误解** | `GuestToolRegistration.cpp:225-235`；`CPolicyGate.cpp:26-175` | PolicyGate 不处理 `oneOf/not`。当前进程互斥由 `NormalizeArguments` 正确兜底，**不是现有绕过**；但后续工具不能误以为支持完整 JSON Schema。 |\n| **低：发送语义不清** | `CToolResultSender.h:31`；`.cpp:57-74` | `true` 仅表示传输层接受/提交，不代表 SDK 已收到。头文件“发送成功”应改为“提交成功”，不得据此改写业务终态。 |\n\n### 二、可精简行数级别\n\n| 分类 | 候选 | 估计影响 |\n|---|---|---|\n| **可直接删除** | `CGuestToolModule.cpp:39` 重复 `ServiceBus.h`；`:162` delete 后的局部 `module=nullptr` | **2 行**，零行为变化。 |\n| **生产构建可删除，但需同步文档** | `examples/GuestToolUsageExample.cpp` | **345 行**。不进入生产 CMake，删除对二进制无影响；但它不是无引用死代码，需更新两处接入文档，并会失去独立可执行的 Registry/PolicyGate 冒烟示例。 |\n| **需产品决策** | 当前空实现 `CAuditEventAdapter.{h,cpp}` | **202 行文件**，另需清理模块和 Scheduler 调用点。当前无 Sink、无 BeforeDispatch、无真实审计输出；拆除不改变当前外部行为，但会失去二期 hook，不能只删文件。 |\n| **需契约决策** | `ToolEntry::description/result` 及 `AddTool` 对应参数 | **数十行级**，集中在 `GuestToolRegistration.cpp`。当前生产无读取者，删除不改变运行行为，但会失去机器可读声明；也可选择接入真实结果校验而非删除。 |\n| **小型去重** | Task 查询复用 PolicyGate 基础校验；`SendResultReply` 复用 `ValidateHeaderSemantics`；合并 Disconnected/Error 的公共撤销逻辑 | 分别约 **15–25、9、10 行**。均须保留现有字段组合、UUID 检查和错误语义，优先级较低。 |\n\n**量化建议：**\n\n- 第一梯队：`2 + 345 = 347 行`，生产行为基本不变，但包含示例/验证资产迁移成本。\n- 第二梯队：空审计、无消费者元数据和小型去重，再减少约 **200–300 行级**。\n- `GuestToolRegistration.cpp` 的 Browser 声明、`CToolMessageParser` 的协议检查、主控生命周期代码均有真实消费者，**不应按长度继续压行数**。\n\n### 三、不可删除契约\n\n1. **原始防重字节与归一化执行参数必须分离**  \n   `payloadBytes` 用于原始指纹，归一化后的 `payload` 用于执行。当前同一 UUID 改用 `command/argv` 另一种表示会形成冲突，未发现防重绕过。\n\n2. **进程参数规则不可削弱**  \n   `command/argv` 二选一；`command` 仅用于支持的 Shell 并补固定开关及缺省 `cwd=\".\"`；旧 `argv` 必须显式传 `cwd`；PowerShell 固定恰好 `[\"-Command\", 正文]`。\n\n3. **线协议解析不可简化成单纯 QJson 解析**  \n   52B Header、保留区全零、长度一致、大端字段、嵌套深度和重复键检查均不可删除。\n\n4. **查询和结果规则不可合并放松**  \n   `query_kind=1` 仅允许单字段；`query_kind=2` 必须同时具备流名、偏移和页大小。状态 `5/6/8/9/10` 必须有非零错误码和消息；大结果分片后仍是一条业务 RESULT。\n\n5. **生命周期顺序不可倒置**  \n   `CallbackState` 的入口关闭、owner 置空、在途计数和排空不可删；必须先停止入口，再停 Scheduler/Delegate，最后释放 Registry/Audit。`StopExecutors()` 的共享实例去重不可删。\n\n6. **兼容差异不可机械统一**  \n   新二态字段为 int `0/1`，Browser 部分旧 boolean 参数是兼容例外；能力号、动作号、工具名及 `IToolExecutor` 的输出偏移、EOF、副作用未知和停止证明字段均有消费者。\n\n### 四、验证边界\n\n未执行真实编译、CTest、52B/RESULT 黄金样例、新旧端兼容矩阵或 TSan；`CTP-PROTO-006` 因测试二进制未配置且规则仍指向旧路径而为 `unsupported`。Scheduler 和执行器仅核对了与本范围直接相关的消费者证据，未审核其内部实现。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
