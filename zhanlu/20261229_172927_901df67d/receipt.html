@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-29 17:29:26 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"最可能不是 `.ps1` 脚本内容有问题，而是 **PowerShell 执行策略与奇安信天掌安全拦截叠加**。\n\n## 为什么普通 PowerShell 命令可以执行\n\n当前 V2 的 PowerShell 调用在 `CProcessHandler.cpp:25-41、91-94`：\n\n- 使用 `-NoLogo -NoProfile -NonInteractive`；\n- 把命令正文编码为 `-EncodedCommand`；\n- 没有使用 `-File`；\n- 没有设置 `-ExecutionPolicy`。\n\n因此，简单命令是在 PowerShell 的命令输入通道中执行，**不涉及 `.ps1` 脚本文件的加载策略**。\n\n但执行：\n\n```powershell\n& \"C:\\path\\script.ps1\"\n```\n\n或使用：\n\n```powershell\npowershell -File \"C:\\path\\script.ps1\"\n```\n\n就会进入另一套检查：\n\n1. PowerShell `ExecutionPolicy`；\n2. 脚本是否带网络来源标记 `Zone.Identifier`；\n3. 是否要求签名；\n4. AMSI/奇安信天掌等内容与行为检测；\n5. 启动方 `ctp-usr-svc.exe → powershell.exe` 是否被安全软件信任。\n\n你截图中的 **“PowerShell命令执行攻击”** 已经说明奇安信天掌介入了，这不只是普通脚本语法错误。\n\n## 按这个顺序定位\n\n### 1. 查看执行策略\n\n在交互 PowerShell 中执行：\n\n```powershell\nGet-ExecutionPolicy -List\n```\n\n重点看 `MachinePolicy`、`UserPolicy`、`Process`、`CurrentUser`。\n\n如果普通命令窗口里设置过：\n\n```powershell\nSet-ExecutionPolicy -Scope Process Bypass\n```\n\n它只对当前窗口有效，`ctp-usr-svc` 新启动的 PowerShell 不会继承。\n\n### 2. 用受信任测试脚本做一次性对照\n\n仅对确认安全的脚本测试：\n\n```powershell\npowershell.exe `\n  -NoLogo `\n  -NoProfile `\n  -NonInteractive `\n  -ExecutionPolicy Bypass `\n  -File \"C:\\path\\test.ps1\"\n```\n\n结果解释：\n\n| 结果 | 主要原因 |\n|---|---|\n| 成功执行 | 原来是 `ExecutionPolicy` 限制 |\n| 仍提示“运行脚本被禁用” | 组策略或执行策略仍生效 |\n| 仍弹出“PowerShell命令执行攻击” | 奇安信天掌独立拦截，改 ExecutionPolicy 不够 |\n| 提示签名错误 | 当前策略要求受信任签名 |\n| 提示拒绝访问 | 还涉及 ACL、目录权限或安全软件 |\n\n### 3. 检查脚本来源标记\n\n如果脚本来自浏览器、压缩包或网络共享，检查 `Zone.Identifier`。受信任且确认来源的脚本可以解除网络来源标记，但不要对未知脚本直接 `Unblock-File`。\n\n## 对当前 V2 实现的影响\n\n当前 V2 只有“命令正文执行”路径，**没有独立的受信任 `.ps1` 文件执行路径**。如果业务需要支持脚本文件，不建议简单在 `SetPowerShellArguments()` 里追加：\n\n```text\n-ExecutionPolicy Bypass\n```\n\n这相当于把安全边界直接放宽。\n\n更合理的是单独定义受信任脚本机制：\n\n- 固定 `-File`，不允许调用方注入其他开关；\n- 脚本必须位于授权工作区；\n- 校验 canonical path、文件类型和大小；\n- 需要时校验签名或哈希；\n- 与奇安信天掌管理员配置签名程序/目录允许列表；\n- 保留完整返回码、stderr 和安全软件拦截日志。\n\n**结论：普通命令能跑说明 PowerShell 本体和基本启动链路正常；`.ps1` 失败优先查 ExecutionPolicy，而你截图里的奇安信天掌拦截必须单独处理。不要通过 `Unrestricted`、关闭安全软件或单纯改 Base64 编码来规避。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
