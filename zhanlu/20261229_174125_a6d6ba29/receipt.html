@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-29 17:41:25 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"有区别，但要区分**你手动直接执行 `.ps1`**和**当前 V2 实际执行方式**。\n\n## 1. 当前 V2：统一走 `-EncodedCommand`\n\n`CProcessHandler.cpp:25-41` 中，PowerShell 命令正文会被转换为：\n\n```text\n-NoLogo\n-NoProfile\n-NonInteractive\n-EncodedCommand\n<Base64(UTF-16LE(command))>\n```\n\n`CProcessHandler.cpp:91-94` 对所有 `program_id=powershell` 都走这条路径：\n\n```cpp\nif (id == QLatin1String(\"powershell\"))\n{\n    SetPowerShellArguments(spec, body);\n}\n```\n\n所以当前 V2 的本质是：\n\n```powershell\npowershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand <编码后的命令>\n```\n\n它**没有实现真正的**：\n\n```powershell\npowershell.exe -File \"C:\\path\\script.ps1\"\n```\n\n## 2. 直接执行 `.ps1`：走脚本文件加载路径\n\n直接执行脚本通常是：\n\n```powershell\npowershell.exe -File \"C:\\path\\script.ps1\"\n```\n\n或者在已有 PowerShell 中：\n\n```powershell\n& \"C:\\path\\script.ps1\"\n```\n\n这会涉及：\n\n- `ExecutionPolicy`；\n- 脚本文件是否存在、是否可读；\n- 文件扩展名和关联；\n- `Zone.Identifier` 网络来源标记；\n- 签名要求；\n- AMSI/奇安信天掌等安全检测。\n\n而普通 `-EncodedCommand` 命令不需要先加载一个 `.ps1` 文件，因此不受同样的脚本文件规则影响。\n\n## 3. 当前 V2 中执行 `.ps1`，也不是独立 `-File` 模式\n\n如果传给 V2 的命令正文是：\n\n```powershell\n& \"C:\\Users\\Admin\\Documents\\CtpGuestTool\\test.ps1\"\n```\n\n实际过程是：\n\n```text\nV2 command\n  → Base64 编码\n  → powershell -EncodedCommand\n  → 解码后执行 & \"...\\test.ps1\"\n  → PowerShell 再加载脚本文件\n```\n\n因此：\n\n- `-EncodedCommand` 本身可以正常执行；\n- 但后面的 `& script.ps1` 仍然会触发脚本策略和安全软件；\n- 并不能因为外层用了 Base64，就把 `.ps1` 当成普通命令绕过限制。\n\n如果改成：\n\n```powershell\nInvoke-Expression (Get-Content \"test.ps1\" -Raw)\n```\n\n虽然不是 `-File`，但属于动态执行文本，通常更容易被安全软件视为可疑行为，不能当作合规的替代方案。\n\n## 4. 当前代码还缺少什么\n\n当前 `SetPowerShellArguments()` 只有：\n\n```text\nNoLogo / NoProfile / NonInteractive / EncodedCommand\n```\n\n没有：\n\n- `-File` 分支；\n- 脚本路径参数；\n- `-ExecutionPolicy` 策略；\n- 脚本签名或哈希校验；\n- 针对 `.ps1` 的错误分类。\n\n所以当前实现中，**普通命令和 `.ps1` 的实际差别主要发生在 PowerShell 加载阶段和安全软件检测阶段，不是 V2 已经实现了两套明确的执行模式**。\n\n## 结论\n\n从代码层面看：\n\n| 项目 | 普通 PowerShell 命令 | 执行 `.ps1` |\n|---|---|---|\n| 当前 V2 入口 | `-EncodedCommand` | 仍先在 `-EncodedCommand` 中调用 |\n| 是否读取脚本文件 | 否 | 是 |\n| 是否涉及脚本执行策略 | 通常不涉及脚本文件策略 | 涉及 |\n| 是否经过 AMSI/安全软件 | 会 | 会，而且脚本文件和父进程行为也会被检测 |\n| 是否有独立 `-File` 实现 | 否 | 否 |\n\n所以你的现象与当前实现是吻合的：**普通命令走通了编码命令通道，而 `.ps1` 还需要通过脚本文件执行策略和奇安信天掌检查。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
