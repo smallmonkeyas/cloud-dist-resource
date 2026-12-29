@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-29 18:03:45 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"这个现象基本说明：**奇安信拦截的不是 `.ps1` 文件本身，而是 `ctp-usr-svc.exe → powershell.exe` 这条启动链。**\n\n截图里已经明确显示来源是：\n\n```text\nC:\\Program Files\\cloud\\CTP\\bin\\ctp-usr-svc.exe\n```\n\n`main_service` 能执行，说明 PowerShell、脚本内容和 ExecutionPolicy 不一定是根因。优先检查**父进程信任、签名、用户身份和会话范围**。\n\n## 1. 先比较两个程序的签名\n\n在云桌面 PowerShell 中执行：\n\n```powershell\nGet-AuthenticodeSignature `\n  \"C:\\Program Files\\cloud\\CTP\\bin\\ctp-main-svc.exe\", `\n  \"C:\\Program Files\\cloud\\CTP\\bin\\ctp-usr-svc.exe\" |\n  Format-List Path, Status, StatusMessage, SignerCertificate\n```\n\n重点判断：\n\n| 结果 | 处理方式 |\n|---|---|\n| `ctp-main-svc.exe` 为 `Valid`，`ctp-usr-svc.exe` 为 `NotSigned` | 属于发布/签名缺陷，先补签名，不能只加白名单 |\n| 两者签名状态都 `Valid`，但签发者不同 | 奇安信可能只信任主服务签发者，需要统一签名或补充信任 |\n| 两者同签名、同发布者 | 让管理员按 `ctp-usr-svc.exe` 的父进程链补充允许规则 |\n| `ctp-usr-svc.exe` 签名失效或哈希不匹配 | 检查是否被本地重打包、覆盖安装或二次修改 |\n\n同时检查实际运行文件，不能只检查源码构建产物。\n\n## 2. 让奇安信管理员按启动链加规则\n\n建议参照 `ctp-main-svc.exe` 的现有信任规则，为下面的链路配置受控允许：\n\n```text\n签名且位于固定安装目录的 ctp-usr-svc.exe\n    → 系统目录中的 powershell.exe\n    → 授权工作区内的受信任脚本或命令\n```\n\n优先使用：\n\n- **发布者/签名证书规则**：适合持续升级；\n- 固定安装路径：`C:\\Program Files\\cloud\\CTP\\bin\\ctp-usr-svc.exe`；\n- 限定子进程为系统目录的 `powershell.exe`；\n- 限定脚本目录为授权工作区；\n- 限定适用的登录用户或桌面会话。\n\n不建议直接：\n\n```text\n全局信任 powershell.exe\n全局允许所有 .ps1\n全局关闭 PowerShell 防护\n```\n\n否则任何进程都能借 PowerShell 执行任意脚本。\n\n## 3. 检查规则是否包含用户会话维度\n\n`main_service` 和 `user_session` 不只是 exe 名称不同，还可能运行在：\n\n- 不同 Windows 账号；\n- 不同登录会话；\n- 不同完整性级别；\n- 不同桌面令牌；\n- 不同父进程安全声誉。\n\n如果奇安信规则还按用户或会话生效，仅添加 `ctp-usr-svc.exe` 路径可能不够，需要同时覆盖：\n\n```text\nctp-usr-svc.exe 的签名身份\n+ 实际登录用户\n+ 对应交互式桌面会话\n```\n\n让管理员在奇安信后台确认这条命中的具体规则、检测 ID、父进程、命令行和阻断原因，避免只按“PowerShell攻击”这个总称盲目加白。\n\n## 4. 代码层面可以降低误报，但不能替代信任配置\n\n当前 V2 对所有 PowerShell 命令使用：\n\n```text\n-EncodedCommand\n```\n\n编码命令在安全软件眼里通常比直观的 `-File` 更可疑。对受信任、固定路径的脚本，可以评估单独使用：\n\n```powershell\npowershell.exe `\n  -NoLogo `\n  -NoProfile `\n  -NonInteractive `\n  -File \"C:\\authorized\\script.ps1\"\n```\n\n这能让命令行更透明，但仍然需要奇安信允许 `ctp-usr-svc.exe` 的启动链。\n\n**不要仅为了绕过拦截，把脚本执行统一改成 Base64、拆分成多条命令或改用其他解释器。** 那只是换形式，既没有解决信任问题，也可能继续触发行为检测。\n\n## 5. 不建议的两个“解决办法”\n\n### 不要把执行全部迁回 `main_service`\n\n虽然主服务能执行，但这可能改变：\n\n- 实际 Windows 身份；\n- 文件 ACL；\n- 用户桌面上下文；\n- 进程归属；\n- 权限边界。\n\n如果 Guest Tool 的设计要求“由登录用户执行”，就不能为了绕过奇安信改成服务身份执行。\n\n### 不要靠重命名 exe 或修改命令特征规避\n\n把 `ctp-usr-svc.exe` 改名成主服务名称、拆分命令、隐藏参数，都属于规避安全检测，不是合规修复。\n\n## 最推荐的落地顺序\n\n1. 比较两个 exe 的签名和实际安装文件；\n2. 修复 `ctp-usr-svc.exe` 的签名或发布不一致；\n3. 管理员参照主服务规则，为 `ctp-usr-svc.exe → powershell.exe` 配置**限定路径、签名、用户和工作区**的允许规则；\n4. 对受信任脚本使用透明的 `-File` 路径；\n5. 用同一脚本、同一用户、同一 PowerShell 路径验证主服务与用户会话行为一致。\n\n**核心结论：既然 `main_service` 不拦截，优先把 `ctp-usr-svc.exe` 的签名和启动链纳入与主服务等价、但范围受控的信任策略，而不是修改 `.ps1` 内容或继续调整 Base64。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
