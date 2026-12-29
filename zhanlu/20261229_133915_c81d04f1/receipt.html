@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-29 13:39:15 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"**有界 deadline**就是：给一次操作设置一个**明确、不可无限延长的绝对截止时间**，并且排队、校验、等待和执行共同消耗这一份时间预算。\n\n结合当前 V2 代码，可以表示为：\n\n```text\n有效截止时间 =\n    min(请求的统一截止时间, 当前单调时钟时间 + timeout_ms)\n\n剩余时间 = 有效截止时间 - 当前时间\n```\n\n例如：\n\n```json\n{\n  \"program_id\": \"cmd\",\n  \"command\": \"echo OK\",\n  \"timeout_ms\": 5000\n}\n```\n\n不是“启动等待 5 秒、运行再等 5 秒、读取结果再等 5 秒”，而是**从请求进入执行链开始，整个受理和启动过程总共最多使用约 5 秒**。\n\n当前实现里有两层期限：\n\n- 公共调用期限：`FileReadRoute` 限制最长 300000ms；\n- Shell 自身期限：`timeout_ms` 为 1～60000ms；\n- `RunDirect()` 取两者的**较早者**；\n- `process.read/stop` 操作前也会检查是否已经到期。\n\n“有界”主要防止：\n\n- 排队永远等不到执行；\n- 锁或系统调用导致无限等待；\n- 每经过一个阶段就重新计时、变相续期；\n- 已失效请求仍然启动新进程；\n- 超时后不断自动重试，反复产生副作用。\n\n到期后的处理也有区别：\n\n- **尚未启动或操作前到期**：返回 `TIMED_OUT / ERR_TOOL_TIMEOUT`。\n- **已经执行但结果未明确**：可能返回 `UNKNOWN`，不能假装命令没执行，也不能直接重跑。\n- **进程已启动**：可以继续通过 `process_ref` 观察，但读取和停止操作同样受连接、授权和期限约束。\n\n代码中 `process.run` 的等待记录会额外保留少量交付余量，用于返回 `running` 快照，**这不等于给进程执行期限续期**。\n\n一句话概括：\n\n> **deadline 是“什么时候必须到期”，有界是“这个期限有上限、不会无限等待，也不会随着处理阶段不断重置”。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
