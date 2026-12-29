@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-29 09:15:57 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"可以统一，但**不建议只保留一个 4 KiB、16 KiB 或 4 MiB 的总常量**。这些数字分别承担协议、分页、背压、内存和文本校验职责，一刀切会破坏兼容或引入新的溢出。\n\n比较好的方式是：\n\n> **2～3 个协议基准值 + 公式派生 + 独立的文本/内存限额。**\n\n## 推荐方案：三个语义上限\n\n```text\nPAGE_BYTES    = 16 KiB   // 小数据分页与输出块\nREQUEST_BYTES = 32 KiB   // 请求和委托 envelope\nRESULT_BYTES  = 5 MiB    // 大型结果 envelope，保持现有协议\n```\n\n如果特别希望只固定两个基数，也可以令：\n\n```text\nREQUEST_BYTES = 2 * PAGE_BYTES\n```\n\n但建议保留 `REQUEST_BYTES` 这个独立名称，避免业务代码直接写 `2 * PAGE_BYTES`。\n\n## 其他值尽量派生\n\n| 当前散落的值 | 建议统一方式 |\n|---|---|\n| File 原始页 16 KiB | `PAGE_BYTES` |\n| 输出事件 16 KiB | `OUTPUT_CHUNK_BYTES = PAGE_BYTES` |\n| Delegate 输出块 16 KiB | `DELEGATE_CHUNK_BYTES = PAGE_BYTES` |\n| Tool RPC body 32 KiB | `REQUEST_BYTES` |\n| Delegate IPC 32 KiB | `IPC_PAYLOAD_BYTES = REQUEST_BYTES` |\n| args 24 KiB | `ARGS_BYTES = REQUEST_BYTES - PAGE_BYTES / 2`，保留 8 KiB envelope |\n| File Base64 22/24 KiB | `Base64EncodedSize(PAGE_BYTES)` |\n| 截图 Base64 | `RESULT_BYTES - PAGE_BYTES`，预留一页作为 JSON envelope |\n\nBase64 长度应统一使用公式：\n\n```cpp\nEncodedSize(raw) = 4 * ((raw + 2) / 3)\n```\n\n所以 16 KiB 原始数据的标准 Base64 长度是：\n\n```text\n4 * ceil(16384 / 3) = 21848 字节\n```\n\n当前 `22 KiB`、`24 KiB` 都可以收敛到这个准确值。对现有合法、无换行的 Base64 数据不会减少有效容量，因为真正有效的 16 KiB 数据本来就只需要 21848 字节。\n\n## 截图不能只写“最大 4 MB”\n\n当前存在两个不同概念：\n\n- 截图原始二进制大小；\n- Base64 后的 JSON 结果大小。\n\n例如原始 4 MiB 图片：\n\n```text\nBase64 后约 5.33 MiB\n+ JSON/envelope\n> 当前 5 MiB RESULT 上限\n```\n\n所以当前“原始 4 MiB + RESULT 5 MiB”本身就不完全闭合。\n\n更合理的是只限制**编码后的结果**：\n\n```text\nSCREENSHOT_BASE64_MAX = RESULT_BYTES - PAGE_BYTES\n```\n\n这里预留一个 16 KiB 页作为状态、request_id、metadata 等 envelope。这样不必再维护一个独立的“原始图片 4 MiB”魔数，也能保证最终回包不超 RESULT 上限。\n\n如果坚持把 `RESULT_BYTES` 从 5 MiB 降为 4 MiB，则属于**公开协议变更**：\n\n- 4～5 MiB 的旧结果将不再合法；\n- 截图有效上限下降；\n- SDK/MCP 必须同步；\n- 需要版本协商和灰度回退。\n\n在“功能不变”的前提下不建议改成 4 MiB。\n\n## 4 KiB 不要全部强行合并\n\n以下 4 KiB 虽然数值相同，但语义不同：\n\n```text\n路径最大长度\nargv 单项长度\ncommand 正文长度\nBrowser 短文本\n进程 read() 内部块大小\n```\n\n可以分成两类：\n\n### 对外文本限制\n\n集中放在同一策略区域：\n\n```text\nPATH_BYTES\nARGV_ITEM_BYTES\nCOMMAND_BYTES\nSHORT_TEXT_BYTES\n```\n\n当前都可以保持 4 KiB，但名称不能合并成一个 `MAX_4K`，否则以后想单独调整路径长度时会误伤其他契约。\n\n### 内部 I/O 块\n\n`READ_CHUNK_BYTES = 4096` 只是 OS 读取效率参数，可以继续独立存在。它不影响 File 分页、输出事件和公开协议，不需要与 `PAGE_BYTES` 强行一致。\n\n另外，`MAX_INPUT_TEXT_BYTES = 22 KiB` 是普通文本输入限制，不是 Base64 长度，不能套用 Base64 公式。\n\n## 缓存大小单独管理\n\n以下不是协议大小，不应纳入 `PAGE/REQUEST/RESULT` 的派生体系：\n\n```text\n单流输出缓存：1 MiB\n全局任务缓存：32 MiB\n任务记录数：4096\n连接记录数：1024\n```\n\n建议单独形成一个 `MemoryBudget` 或现有的 Scheduler 限额区：\n\n```text\nSTREAM_CACHE_BYTES\nTASK_CACHE_BYTES\nTASK_RECORD_LIMIT\nCONNECTION_RECORD_LIMIT\n```\n\n这些值影响内存和背压，不能因为“看起来也是大小”就与消息分页绑定。\n\n## 推荐的最终结构\n\n```text\n协议基准：\n  PAGE_BYTES    = 16 KiB\n  REQUEST_BYTES = 32 KiB 或 2 * PAGE_BYTES\n  RESULT_BYTES  = 5 MiB\n\n派生关系：\n  ARGS_BYTES              = REQUEST_BYTES - PAGE_BYTES / 2\n  OUTPUT_CHUNK_BYTES      = PAGE_BYTES\n  FILE_PAGE_BYTES         = PAGE_BYTES\n  FILE_BASE64_BYTES       = Base64EncodedSize(PAGE_BYTES)\n  SCREENSHOT_BASE64_BYTES = RESULT_BYTES - PAGE_BYTES\n\n独立文本限制：\n  PATH/COMMAND/ARGV_ITEM/SHORT_TEXT = 当前 4 KiB\n\n独立内存预算：\n  STREAM_CACHE = 1 MiB\n  TASK_CACHE   = 32 MiB\n```\n\n**核心建议不是“只保留一个数字”，而是“只保留少数独立语义基准，其余值通过公式和命名关系生成”。** 这样能消除 22/24 KiB、重复 16/32 KiB 和截图 4/5 MiB 的混乱，同时保持现有协议和有效功能不变。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
