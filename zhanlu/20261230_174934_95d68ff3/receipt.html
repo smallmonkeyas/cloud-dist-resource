@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-30 17:49:34 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已按你的条件完成复现测试。\n\n## 环境与进程关系\n\n通过 Windows 计划任务服务启动，进程链为：\n\n```text\npowershell.exe  PID 52548  Session 1\n  ↑ cmd.exe     PID 49436  Session 1\n  ↑ svchost.exe PID 1720   Session 0\n  ↑ services.exe PID 1004  Session 0\n  ↑ wininit.exe  PID 1008  Session 0\n```\n\n该 PowerShell 进程：\n\n- 位于 **session 1**；\n- 用户为 `DESKTOP-222C985\\Admin`；\n- 父进程是计划任务拉起的 `cmd.exe`，**不是 Zhanlu、bash 或我们启动器进程的后代**。\n\n## 执行脚本\n\n执行路径：\n\n```text\nC:\\Users\\Admin\\Documents\\CtpGuestTool\\ctp_qax_repro.ps1\n```\n\n结果：\n\n```text\nPID=52548\nSESSION=1\nUSER=DESKTOP-222C985\\Admin\nPARENT_PID=49436\nDEPTH=1 PID=49436 PARENT=1720 NAME=cmd.exe SESSION=1\nDEPTH=2 PID=1720 PARENT=1004 NAME=svchost.exe SESSION=0\nDEPTH=3 PID=1004 PARENT=1008 NAME=services.exe SESSION=0\nDEPTH=4 PID=1008 PARENT=928 NAME=wininit.exe SESSION=0\n\nSCRIPT_OUTPUT:\nCTP_QA_X_REPRO_OK\n2026-12-30 17:47:38\nSCRIPT_SUCCESS=True\n```\n\n窗口枚举和桌面截图中仍然没有“奇安信天擎 - 进程防护提醒”弹窗。\n\n## 结论\n\n即使满足：\n\n- session 1；\n- 独立进程；\n- 非 Zhanlu 后代；\n- `ExecutionPolicy Bypass`；\n- 执行 `C:\\Users\\Admin\\Documents\\CtpGuestTool` 下的 `.ps1`；\n\n当前这台机器仍未触发奇安信弹窗。也就是说，**“session 1 + 独立进程 + 执行脚本”本身还不足以复现该问题**。\n\n尚未复现的关键变量只剩：\n\n- 实际运行且带生产签名的 `ctp-usr-svc.exe` 父进程；\n- 真实 V2 的 `-EncodedCommand` + 精简环境组合；\n- 生产环境中奇安信的特定 PowerShell 防护策略；\n- 原截图中脚本的具体内容。\n\n因此目前只能验证脚本执行成功，**仍不能在当前环境证明弹窗已触发或修复方案已消除弹窗**。临时计划任务和辅助启动文件已删除；按要求创建的 `ctp_qax_repro.ps1` 保留，未修改任何业务源码。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
