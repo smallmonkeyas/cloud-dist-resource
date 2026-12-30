@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-30 11:13:09 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已完成只读审核，审核报告已写入 `D:\\prj\\item\\lingji\\ctp\\ctp\\Guest_Tool_v2_未推送代码审核报告.md`；未改动任何业务源码、分支或提交。\n\n**审核范围（基于 fetch 后的 merge-base 计算，均已确认未推送）**\n- `ctp_agent`：`feature/guest-tool-v2-simplify` @ `9e5bf150`，30 个提交，104 文件 +6524/-2221\n- `ctp_common`：`feature/guest-tool-executor` @ `1fc2880`，3 个提交，5 文件 +30\n- `ctp_workspace_mcp`：`feature/guest-tool-v2-migration` @ `de94c2e`，6 个提交，13 文件 +101/-416\n- `ctp_workspace_sdk_ts`：`feature/guest-tool-v2-migration` @ `5c1086d`，5 个提交，17 文件 +157/-377\n- `ctp_build`：`feature/guest-tool-executor` @ `8be461e`，1 个提交，4 文件 +206/-39\n\n**规范基线**：`ctp_build/AGENTS.md`、`ctp_agent/AGENTS.md`、`common-constraints.md`、架构培训文档、libingqiang 维护的规范资产及其代码风格，并用 `ctp-governance` 中央 CLI 执行了自动检查（report-only，`compile_verified=false`）。\n\n**总体结论：不通过（阻断），当前不建议推送/合入或宣称 Guest Tool V2 可用。** 主要阻断项：\n\n1. **V2 未接线**：`CGuestToolModule::InitWithSession`、`CMainServiceModule::InitWithSession` 无任何调用者；`modules_config.cpp` 仍走空装配入口 → `sessionBound=false`，`file.read.v2`/`file.write.v2`/`process.*` 根本不注册、不发布，`CToolProcess` 无 `m_execution`，V2 文件/进程能力当前不可达、无法验证。\n2. **任务控制契约被破坏且自相矛盾**：`CToolScheduler` 把 `task.query/task.cancel` 全部改成 `UnsupportedControl` 并删除了同参重放，但 `RegisterTaskTools` 仍注册并发布 `task.query/task.cancel` 能力名；新 SDK 又单方面删除 `TaskApi` 公共 API。\n3. **向后兼容断裂**：新 SDK/MCP 对旧 Agent（answer 无 `capabilities.tool` 或仍是旧能力名）直接禁用全部文件与 Shell 能力，且没有旧 API/argv 回退路径；违反 CTP 协议兼容四场景要求。\n4. **文档与代码严重不一致**：接口文档 V2.6（HEAD 与工作区均如此）0 处提及 v2 能力名、`process.read/stop`、`timeout_ms`、`process_ref`、`system_error`，仍描述 argv/cwd/env 与 Linux sh/bash；而代码只接受 Windows `cmd/powershell` + `command/timeout_ms`，旧委托分支已删除。MCP README/install、演进总体设计/实施计划也未同步。\n5. **平台红线**：`processor_tool/platforms/{linux,win}/GuestLocalPath.cpp` 在业务 Processor 目录用 `GetDriveTypeW`/`qt_windows.h` 与硬编码 `/proc` 名单，未下沉 `system_abstraction/sys_helpers`；业务代码运行期用 `QOperatingSystemVersion`、注册用 `CTP_GUEST_WINDOWS_SHELL` 条件编译。\n6. **无测试无验证**：30 个提交新增约 7k 行 V2 代码没有可运行测试；`tests/guest_stop_policy` 被改成只验证 V1 归档源码（V2 上默认 `FATAL_ERROR`）且未纳入构建；无构建/CTest/真机回归证据。\n7. **安全/语义需整改**：`Invocation::authorize` 默认空（fail-open，违背“未授权即拒绝”）；撤权后 `FileReadRoute::Finish` 静默丢回包；畸形 IPC body 不回包；`m_seen` 在未受理/参数错误前就占用 request_id，与“未受理可复用请求号”不符；`system_error` 顶层字段和能力名未文档化评审；Linux 拒绝名单无 `/proc` 等无斜杠边界；截屏 `Cancel` 以 `StopConfirmed` 上报但注释承认未真正停用户态截屏。\n\n**已确认修复的旧问题**：跨进程编译 `ProcessTreeStopPolicy.cpp` 已消除；双 `VERSIONINFO` 已消除；`TimerManager` 析构锁作用域修复；`sys_helpers` 终止请求原子化；截屏回程一次性 ticket 竞态修复。`ctp_build` 的 `CtpStampVersionInfo` 仍存在版本来源分裂（`CTP_FILE_VERSION` 默认 4.0.0.0，`VERSION` 为 1.0.0.0，`FILEVERSION` 用构建日期编码）。\n\n报告内含逐项证据（文件、行号、提交号）、治理自动检查结果（agent 71 findings：ARCH-002/ARCH-005 均为基线存量，STYLE-009 与 DOC 规则为新增/持续项）、安全正面清单、处理顺序及未能验证项。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
