@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-30 09:57:11 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"接受你的验证结果，**签名不是根因**。重新对比代码后，`main_service` 放行链路和 session 1 的 `ctp-usr-svc.exe` 之间有明确的代码差异，不只是运行进程名不同。\n\n## 1. 两条链路的实际差异\n\n### `main_service` 现有脚本执行链\n\n`vdagent_module` 中：\n\n- `ScriptExecDef.h:130`\n\n```text\npowershell -ExecutionPolicy Bypass -File <script.ps1>\n```\n\n- `CScriptExecModule.cpp:410-423`\n  - 使用 `QProcess`；\n  - 继承主服务完整环境；\n  - stdout/stderr 直接转发；\n  - 运行在 SYSTEM/session 0。\n\n### `ctp-usr-svc.exe` 当前 Guest V2 链路\n\n- `CProcessHandler.cpp:25-41`\n\n```text\npowershell -NoLogo -NoProfile -NonInteractive -EncodedCommand <Base64>\n```\n\n- `CProcessHandler.cpp:87-108`\n  - `inheritEnvironment = false`；\n  - `CreateProcessW` 带 `CREATE_NO_WINDOW`、管道重定向、Job Object；\n  - 运行在登录用户、session 1；\n  - 只传入 `SystemRoot`，环境块其余变量全部为空。\n\n因此目前至少有三个真实代码差异：\n\n1. **`-EncodedCommand` 对 `-File`**  \n   PowerShell Base64 编码命令是奇安信等 EDR 的高置信检测特征；`main_service` 走的是直观的文件执行。\n2. **精简环境对完整环境**  \n   用户侧 PowerShell 只有 `SystemRoot`，缺少 `PATH/TEMP/PSModulePath/USERPROFILE` 等。既可能被行为引擎加分，也会造成脚本内外部命令和模块加载异常。\n3. **session 1 登录用户 + `ctp-usr-svc.exe` 父进程对 session 0 SYSTEM 服务**  \n   用户会话中的异常父进程链，本身就比服务会话中的同一操作更容易弹出交互警告。\n\nJob Object、句柄白名单、`CREATE_SUSPENDED` 是为了防止进程逃逸，属于正向安全设计，不能为了减少告警而拆掉。工作目录在授权目录内，也不是主要问题。\n\n## 2. 先做一个 A/B 验证\n\n在相同 session 1、相同用户、相同脚本、相同目录下分别执行：\n\n```powershell\npowershell.exe -NoLogo -NoProfile -NonInteractive `\n  -ExecutionPolicy Bypass -File \"C:\\path\\test.ps1\"\n```\n\n和：\n\n```powershell\npowershell.exe -NoLogo -NoProfile -NonInteractive `\n  -EncodedCommand <同样的脚本内容编码>\n```\n\n- 只有 EncodedCommand 告警：根因主要在命令行 IOC。\n- 两者都告警：主要受父进程 `ctp-usr-svc.exe`、session 1 或安全策略限制。\n- `-File` 不告警但业务不通过：还需处理 ExecutionPolicy，优先签名脚本或经管理员批准的受控 Bypass。\n\n## 3. 推荐的合规解决顺序\n\n### 第一优先：产品代码避免用 `-EncodedCommand` 执行 `.ps1`\n\n`.ps1` 脚本应增加明确的文件执行模式：\n\n```powershell\npowershell.exe -NoLogo -NoProfile -NonInteractive [-ExecutionPolicy 经批准策略] -File <受信任脚本>\n```\n\n不要把所有普通命令正文随意写入临时 `.ps1` 再 `-File`，因为 `-Command` 和 `-File` 在退出码、`$args`、作用域和错误处理上有语义差异。更合理的是：\n\n- 普通命令保持透明、经过正确转义的 `-Command`；\n- 真正的 `.ps1` 文件通过独立的脚本路径模式执行 `-File`；\n- 脚本路径限制在授权目录，并校验文件对象、ACL、签名或哈希。\n\n`-ExecutionPolicy Bypass` 只在管理员确认策略允许时使用；不能自动对所有调用放开。如果脚本能签名，优先使用受信任签名配合 `AllSigned/RemoteSigned`。\n\n### 第二：补全受控用户环境\n\n不要无条件继承用户可修改的全部环境变量，以免被 `PSModulePath`、DLL 搜索路径等劫持。建议在用户会话中构造**白名单用户环境**：\n\n- `SystemRoot`、`SystemDrive`、`WINDIR`\n- `USERPROFILE`\n- `APPDATA`、`LOCALAPPDATA`\n- 系统目录的 `PATH`\n- 受控的 `PSModulePath`\n- 当前用户 `TEMP/TMP`\n\n这既修复 PowerShell 模块和外部命令加载问题，也避免“只有 SystemRoot 的隐藏 PowerShell”这种异常行为特征。\n\n### 第三：让奇安信管理员按受控父进程链放行\n\n要求安全管理员按以下维度配置规则，而不是全局放行 `powershell.exe`：\n\n- 父进程：固定路径且有效签名的 `ctp-usr-svc.exe`\n- 子进程：系统目录 `powershell.exe`\n- 用户/会话：指定登录用户与交互会话\n- 脚本目录：授权工作区或管理员只读脚本目录\n- 命令行：只允许产品规定的固定前缀，不接受任意参数\n\n需要向管理员提供告警记录中的规则 ID、命中子规则、完整父进程链、命令行和处置动作，确认究竟是 EncodedCommand 特征、父进程链异常还是脚本内容命中。\n\n### 第四：脚本存放位置和签名\n\n截图里的脚本位于：\n\n```text\nC:\\Users\\Admin\\Documents\\CtpGuestTool\n```\n\n这是用户可写目录。EDR 对“用户可写目录中的脚本 + 用户会话 + 不常见父进程”通常更敏感。\n\n对产品自带或可信自动化脚本，建议放到管理员管理、普通用户不可修改的目录；用户自行生成的脚本则仍需签名、哈希或安全策略允许。\n\n## 4. 不建议的做法\n\n- 不要把执行迁回 `main_service`：它是 SYSTEM/session 0，会破坏登录用户执行边界。\n- 不要通过任务计划程序、explorer 父进程注入、改名 exe 或拆分命令规避检测。\n- 不要全局关闭奇安信 PowerShell 防护。\n- 不要无差别设置 `Unrestricted` 或全局 `Bypass`。\n- 不要去掉 Job Object、挂起后入 Job、句柄白名单等安全措施。\n\n## 5. 旁路审核结果\n\n本次调用了 CodeBuddy 只读旁路，模型 `moma/glm-5.3` 实际读取 8 个源码文件，证据校验通过。它指出的核心差异与主线程回核一致：\n\n- `main_service`：`-ExecutionPolicy Bypass -File`；\n- `ctp-usr-svc`：`-EncodedCommand` + 精简环境；\n- 父进程和 session 1 身份是第二层风险。\n\n旁路建议“把命令写成临时 `.ps1` 再 `-File`”的方向能消除 EncodedCommand 特征，但临时脚本会带来落盘、清理和 Command/File 语义差异问题，因此更推荐**独立、受控的 `.ps1` 文件执行模式**，而不是把所有命令正文都临时文件化。\n\n**最终建议：先把 `ctp-usr-svc` 的 `.ps1` 执行改为受控 `-File` 并补全安全环境变量；若改为透明命令行后仍弹窗，再由奇安信管理员按 `ctp-usr-svc.exe → powershell.exe` 的签名父进程链添加限定规则。仅靠 ExecutionPolicy 或签名无法根治这个弹窗。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
