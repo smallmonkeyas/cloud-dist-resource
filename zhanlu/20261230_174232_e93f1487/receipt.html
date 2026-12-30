@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-30 17:42:32 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"按你的要求，已经在：\n\n```text\nC:\\Users\\Admin\\Documents\\CtpGuestTool\\ctp_qax_repro.ps1\n```\n\n写入并执行了无害脚本。**当前机器没有复现奇安信弹窗，因此还不能宣称弹窗问题已验证解决。**\n\n## 实测结果\n\n当前环境：\n\n- Windows 11，用户 `DESKTOP-222C985\\Admin`；\n- session 1；\n- 奇安信天擎 `QAXClientSvc` 和 `QaxEngManager` 正在运行；\n- 当前 PowerShell 执行策略全部 `Undefined`，实际有效策略为受限。\n\n| 测试方式 | 结果 | 奇安信弹窗 |\n|---|---|---|\n| 直接 `powershell -ExecutionPolicy Bypass -File ctp_qax_repro.ps1` | 退出 0，输出 `CTP_QA_X_REPRO_OK` | 无 |\n| session 1 直接 `-EncodedCommand` | 退出 0，输出正常 | 无 |\n| 模拟 CTP：无窗口、管道、Job Object、句柄白名单、仅 `SystemRoot` 环境、`-EncodedCommand` | 退出 0，输出正常 | 无 |\n| 模拟 V2：用 `-EncodedCommand` 内执行 `& CtpGuestTool\\ctp_qax_repro.ps1` | 退出 1，系统 `ExecutionPolicy` 拒绝 `UnauthorizedAccess` | 无 |\n| `-File` 不带 `Bypass` | 退出 1，系统执行策略拒绝 | 无 |\n| `-File -ExecutionPolicy Bypass` + 极简环境/CTP 启动标志 | 退出 0，输出正常 | 无 |\n\n截图和窗口枚举均未发现“奇安信天擎 - 进程防护提醒”窗口，奇安信本机日志目录也没有新增告警记录。\n\n## 这意味着什么\n\n当前这组无害脚本和模拟参数不足以触发天擎规则。未复现的关键差异是：\n\n1. 当前机器没有安装并运行真实的 `ctp-usr-svc.exe`；\n2. 本机只有 12 月 21 日的旧构建，且未签名，我没有直接启动完整用户服务，因为它会初始化 ServiceBus/Config 等运行状态；\n3. 截图环境的奇安信策略可能对真实 `ctp-usr-svc.exe` 父进程链、登录用户或脚本行为另有规则。\n\n因此现有结论是：\n\n- **`-File -ExecutionPolicy Bypass` 在当前 session 1、极简环境、CTP 启动标志下功能可用，已实测；**\n- **但没有复现奇安信弹窗，所以不能证明改用 `-File` 一定消除弹窗；**\n- **当前 V2 代码在未配置 Bypass 的情况下执行 `.ps1`，会先被本机 ExecutionPolicy 拒绝，尚未走到奇安信触发条件。**\n\n临时测试探针位于 `C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu`，测试脚本 `ctp_qax_repro.ps1` 已按要求保留；未修改任何业务源码。"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
