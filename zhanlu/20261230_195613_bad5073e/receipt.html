@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-30 19:56:13 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"已调用 OpenCode 只读旁路完成审核：\n\n- 模型：`litellm/moma/deepseek-v4.1-flash`\n- 实际读取：34 个源码文件\n- 证据校验：`outside_target_reads=[]`、`validation_errors=[]`\n- 报告：`C:\\Users\\Admin\\AppData\\Local\\Temp\\zhanlu\\oc-qax-repro-alternatives.md`\n\n主线程已回查关键源码，结论如下。\n\n## 一、最可靠的复现方式：走真实完整产品链路\n\n不要再使用隐藏 LNK、独立启动器或模拟父进程。最可信的复现应使用真实组件：\n\n```text\nCtpMainService\n  → Tool RPC process.run.v2\n  → CFileShellRoute\n  → ServiceBus kToolExecute/kExecuteV2\n  → CToolProcess\n  → GuestV2Invocation\n  → CProcessHandler::RunDirect\n  → CtpControlledProcess::Start\n  → powershell.exe\n```\n\n同时使用真实启动链：\n\n```text\nctp-monitor-svc / ctp-main-svc（session 0，SYSTEM）\n  → WTSQueryUserToken\n  → CreateProcessAsUserW\n  → ctp-usr-svc.exe（session 1，登录用户）\n  → powershell.exe\n```\n\n这条链路才能同时包含全部真实特征：\n\n- 父进程是真实的 `ctp-usr-svc.exe`；\n- 运行在 session 1 登录用户桌面；\n- 使用 `-NoLogo -NoProfile -NonInteractive -EncodedCommand`；\n- 子进程环境只有 `SystemRoot`；\n- `CREATE_NO_WINDOW`、挂起后加入 Job、句柄白名单、NUL stdin、双输出管道；\n- 工作目录为 `Documents\\CtpGuestTool`；\n- 真实签名、安装路径和进程谱系。\n\n这也是目前唯一能够作为“复现生产告警”依据的路径。\n\n## 二、不启动完整节点时的次级测试夹具\n\n可以构建独立测试程序，链接：\n\n- `CtpUsrService_static`\n- `CtpSysHelpers`\n\n在 session 1 登录用户中调用真实的：\n\n```cpp\nCProcessHandler::RunDirect(...)\n```\n\n但它的父进程是测试程序，不是 `ctp-usr-svc.exe`，因此只能用于隔离变量，不能证明生产弹窗由哪个因素导致。\n\n## 三、最小调试 Hook 方案\n\n如果希望父进程仍为真实 `ctp-usr-svc.exe`，又不想启动整套 ServiceBus/RPC，可考虑在调试构建里增加最小自测入口：\n\n- 编译期宏默认关闭，Release 不编译；\n- 仅允许固定命令行参数，如 `--tool-selftest`；\n- 不通过环境变量激活；\n- 拒绝非 session 1、非登录用户、SYSTEM；\n- 固定无害命令或固定脚本，不接受任意脚本路径和命令输入；\n- 直接复用 `CProcessHandler::RunDirect` 和 `Invocation` 真实路径；\n- 仅写固定结果日志，不监听端口、不常驻、不写注册表/LNK；\n- 发布构建确认该入口不可达。\n\n这个方案仍需开发和评审，当前代码没有该入口。\n\n## 四、复现时应逐项隔离四个变量\n\n| 变量 | 真实取值 | 对照组 |\n|---|---|---|\n| 命令行形态 | `-EncodedCommand <Base64>` | `-ExecutionPolicy Bypass -File <无害.ps1>`；以及不加 Bypass 的 `-File` |\n| 环境块 | 仅 `SystemRoot` | 白名单用户环境、完整用户环境 |\n| 父进程/谱系 | `ctp-usr-svc.exe`，由 session 0 服务跨会话投放 | 普通用户进程、计划任务 |\n| 身份/会话 | session 1 登录用户 | session 0 SYSTEM 仅作反向对照 |\n\n每次只改变一个变量，记录：\n\n- 是否弹窗；\n- 告警规则名/ID；\n- 父进程和子进程 PID、SessionId、命令行；\n- 完整性级别、登录用户；\n- 环境变量名集合，不记录敏感值；\n- 脚本路径和 SHA-256。\n\n此前直接 `-File`、直接 `-EncodedCommand`、计划任务执行、模拟 CTP flags 都没有弹窗，但它们的父进程都不是 `ctp-usr-svc.exe`，且没有在同一次实验里做严格单变量对照，因此不能据此排除任何变量。\n\n## 五、修复候选的验证方式\n\n验证 `-File` 或安全环境变量改动时，应覆盖：\n\n1. 目标机实际 ExecutionPolicy：Bypass、不指定、AllSigned/RemoteSigned；\n2. 中文、空格、引号、长路径脚本；\n3. 语法错误、`exit N`、超时、取消、强杀后的退出码；\n4. 临时脚本在异常退出/崩溃后的清理；\n5. 同一用户其他进程替换脚本的 TOCTOU；\n6. 脚本文件 BOM 编码，PowerShell 5.1 无 BOM 中文可能乱码；\n7. `stdin=NUL`、`-NonInteractive` 与脚本读取输入的语义差异；\n8. 白名单环境是否足以加载标准模块和调用系统命令；\n9. 审计日志只记录摘要、长度、PID、requestId，不记录完整敏感正文。\n\n## 六、旁路额外发现的重要风险\n\nOpenCode 还发现两个不能忽略的问题，我已回查确认：\n\n1. `main_service` 旧脚本链 `CScriptExecModule.cpp:530` 关闭了 TLS 校验：\n\n```cpp\ncurl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);\n```\n\n并对下载脚本只做 MD5 校验。虽然这条链当前能执行 `-File`，但不能把它直接照搬到 V2，否则会把不安全的下载和校验模式带入新链路。\n\n2. 简单把 V2 的 `-EncodedCommand` 改成“写临时 `.ps1` 再 `-File`”也有风险：\n\n- 写入用户可写目录存在替换窗口；\n- Windows PowerShell 5.1 对无 BOM 的 UTF-8 脚本可能按 ANSI 解码；\n- 进程异常退出会遗留脚本；\n- `-File` 会受 ExecutionPolicy 影响；\n- `COMMAND` 与 `FILE` 的退出码和 `$args` 语义不同。\n\n应采用独占创建、受控目录/ACL、安全句柄、BOM 编码和可靠清理，不能只做简单临时文件替换。\n\n## 七、不应采用的复现或“解决”方式\n\n- 隐藏 LNK；\n- 伪装或重命名程序冒充 `ctp-usr-svc.exe`；\n- 伪造父进程、令牌或注入其他进程；\n- 用计划任务/session 0 躲避监控后声称修复；\n- 多层 Base64、`-WindowStyle Hidden`、LOLBin 包装；\n- 关闭奇安信或 CMSS 终端防护；\n- 全局放行 `powershell.exe`；\n- 把执行迁回 `main_service` 的 SYSTEM/session 0 身份。\n\n**建议下一步不是在临时启动方式上继续试，而是按 `ctp_ai/autotest` 和标准构建流程构建当前 V2 的 `CtpMainService + CtpUsrService`，在受控测试节点上通过真实 `process.run.v2 → ctp-usr-svc.exe` 链路复现，再按四变量矩阵验证 `-File`、安全环境和进程链策略。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
