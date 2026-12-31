@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-31 09:38:11 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"# 重新分析结论\n\n这次找到了此前遗漏的关键证据：**12 月 29 日的 test02 实机调用记录和截图脚本源码都保存在 `D:\\CTP-139Cloud-Pilot\\official-v1-20261228`**。此前我把问题主要归因于当前 V2 的 `-EncodedCommand`，这个判断不完整；原始告警实际来自旧 V1 调用链中“用 PowerShell 加载执行 `.ps1` 文件”的场景。\n\n## 一、原始告警的精确时间线\n\n以下时间已从 UTC 换算为本地时间（UTC+8）：\n\n| 时间 | 操作 | 结果 |\n|---|---|---|\n| 16:40:32 | 通过 Agent 执行 `powershell -Command \"Write-Output 'GT_PS_DIRECT_...'\"` | **成功，耗时 0.93s** |\n| 16:40:32 | `write_file` 写入 `v1-pscheckmy8ghgd8.ps1` | 成功，56 字节，SHA-256 `a38933...20b0d3` |\n| 16:40:32 | `read_file` 回读脚本 | 成功，内容一致 |\n| 16:40:43 | 尝试 `argv=[\"-File\",\".\\\\v1-pscheckmy8ghgd8.ps1\"]` | Agent 参数校验返回 `7341033 invalid_params`，仅 15ms，**未启动 PowerShell** |\n| **16:42:19** | 执行 `argv=[\"-Command\",\"& '.\\\\v1-pscheckmy8ghgd8.ps1'\"]`，期限 10s | 进程进入执行，**10.017s 后返回 `status=9 / 7341038 exec_timeout`** |\n| **16:42** | 用户截图显示“奇安信天擎 - 进程防护提醒 / PowerShell命令执行攻击” | 风险程序 `powershell.exe`，来源 `ctp-usr-svc.exe` |\n| 16:44:52 | 同一 Agent 链路执行 `Get-ExecutionPolicy` 等只读诊断 | **1.1s 成功**，返回 `ExecutionPolicy=Restricted`，脚本文件存在 |\n\n脚本全文只有：\n\n```powershell\nWrite-Output ('GT_PS_FILE_pscheckmy8ghgd8:' + (6 * 7))\n```\n\n因此脚本本身没有可疑内容。\n\n### 高置信度的关键判断\n\n16:42:19 的 Shell 请求与 16:42 的奇安信弹窗在**时间、脚本名、工作目录、来源进程 `ctp-usr-svc.exe`** 上全部吻合，并且请求恰好卡满 10 秒期限。\n\n更关键的是：同一 Agent、同一 `ctp-usr-svc.exe`、同一会话、同一精简环境、同一 `-EncodedCommand` 启动通道下：\n\n- 16:40 的纯 `Write-Output` 普通命令执行成功；\n- 16:44 的只读 PowerShell 诊断命令执行成功；\n- 只有 **16:42 那次通过 PowerShell 加载执行 `.ps1` 文件** 被弹窗阻断并超时。\n\n所以在当时的现场，**触发变量是 PowerShell 加载/执行 `.ps1` 脚本文件**，不是单独的 `-EncodedCommand`，也不是所有 PowerShell 命令。具体命中的奇安信规则 ID 仍需控制台告警记录才能最终确认，但脚本加载行为与告警的因果关系已经很强。\n\n## 二、当时部署的是旧 V1 路径，不是当前 V2 `command` 路径\n\n查询旧代码 `77417a48` 和 test02 对应的 `84ee027a` 源码可知：\n\n- 旧 Agent 的 `powershell` 参数固定必须是 `[\"-Command\", 正文]`；\n- 进入用户侧后，内部改写成：\n\n```text\n-NoLogo -NoProfile -NonInteractive -EncodedCommand <Base64>\n```\n\n- `-File` 在当时会被 Agent 直接拒绝 `7341033`，这与日志中 15ms 返回完全一致；\n- 当时请求正文是 `& '.\\v1-pscheckmy8ghgd8.ps1'`，因此 PowerShell 在读取脚本时触发奇安信告警并挂起，直到任务 10 秒超时。\n\n这也解释了截图现场：用户用的是**旧版 official V1 MCP 的 `shell` 工具**，不是当前 V2 的 `process.run.v2`。\n\n## 三、当前为什么不能直接用原脚本复现\n\n我今天重新连接 test02 重放了原来的 `ps1-call-20261229.cjs`：\n\n- test02 当前 `running`；\n- 原脚本 `v1-pscheckmy8ghgd8.ps1` 仍然存在，内容、56 字节和 SHA-256 完全匹配；\n- 但同样的 `shell` 请求立即返回：\n\n```json\nstatus: 10,\nerror_code: 7341033,\n\"坐席拒绝了请求参数\"\n```\n\n耗时只有 22ms，**还没有启动 PowerShell 就被新 Agent 拒绝了**。\n\n原因是 test02 已经升级到 2026-12-30 部署的 V2 版本，旧 V1 `shell` 入口不再可用。这也与本地 test02 回归报告一致：\n\n> “File/Shell 未被 Guest 协商；No V2 File/Shell E2E。”\n\n因此：\n\n- 旧的 V1 调用链已经关闭，直接在 test02 重放旧请求只会得到参数拒绝；\n- 当前本地最新的 `37cdf897` 包（12 月 30 16:38 构建）及后续工作区修复还没有证据表明已部署到 test02；\n- 本机虽然有奇安信和源码，但没有安装态 `C:\\Program Files\\Ecloud\\CTP\\bin\\ctp-usr-svc.exe`，也没有运行中的 CTP 服务，无法在本机用真实安装环境复现；\n- 我之前用临时探针、计划任务、独立 PowerShell 都不具备真实 `ctp-usr-svc.exe` 父进程、安装路径、签名/文件信誉和相同策略，因此“本地未触发”不能作为结论。\n\n## 四、我此前的具体失误\n\n1. **没有先检索已有的实机测试归档**，不知道 12 月 29 日已经留下了完整的请求、回包和脚本内容。\n2. **把截图对应的旧 V1 场景误归入当前 V2 路径**，错误地重点围绕 V2 的 `-EncodedCommand` 做模拟。\n3. **本地模拟不完整**：测试进程不是真实安装并运行在 session 1 的 `ctp-usr-svc.exe`，也没有 test02 上的奇安信策略现场。\n4. **窗口观测不完整**：标题匹配没有包含“CMSS终端防护软件”，导致对弹窗是否出现的判断不可靠。\n5. **用临时 LNK 触发的是另一条规则** `Lnk.Win32.PowerShellHR.B`，不是原来的 PowerShell 脚本加载告警，污染了证据。\n6. 我之前把问题说得像“复现不了、原因不明”，但实际上旧日志已经把触发范围缩小到“`ctp-usr-svc.exe` 通过 PowerShell 加载 `.ps1` 且自身策略为 Restricted”，只是尚未在真实新 V2 部署链上重放和验证修复。\n\n## 五、当前仍未证实的部分\n\n不能把下面几项当成已确认结论：\n\n- 奇安信当时具体命中的规则名称/ID；\n- 弹窗是仅告警还是直接阻断脚本执行（从 10 秒超时看很可能阻断/挂起，但缺少控制台原文）；\n- 当前 V2 `process.run.v2` + 新 Agent 在同一 test02 上是否仍触发弹窗；\n- 改为 `-File`、签名的 `.ps1`、或增加奇安信受控白名单后是否确实消除弹窗；\n- 是否只需满足 `ExecutionPolicy`，还是奇安信仍会拦截 `-File` 加载脚本（旧 `-File` 请求根本没走到执行层，不能拿它的结果证明 `-File` 会被/QAX 放行）。\n\n## 六、下一步要得到最终验证，必须做的事\n\n1. 在 test02 或独立隔离测试节点部署与当前 V2 源码匹配的 Agent 构建（例如经批准的 `37cdf897` 或当前分支构建），并确认 V2 File/Shell 能力已协商；\n2. 通过真实 V2 `process.run.v2` 发起：`program_id=powershell`、`command=\"& '.\\\\v1-pscheckmy8ghgd8.ps1'\"`，或者新的明确脚本执行入口；\n3. 调用期间使用 MCP/VM 侧截图捕获桌面弹窗，并查询奇安信控制台规则 ID；\n4. 逐项对照：\n   - 普通 `command`（不加载脚本）应成功；\n   - 加载 `.ps1` 是否弹窗/超时；\n   - 改用受控 `-File`、签名脚本、白名单父进程链后的结果；\n5. 只有同一环境、同一脚本、同一真实服务链上的对照通过，才能说问题已定位并验证解决。\n\n**目前能够如实给出的结论是：原始告警已高度确定发生在旧 V1 `ctp-usr-svc.exe → PowerShell 加载执行 .ps1` 的场景，脚本本身无害，同链路普通 PowerShell 命令正常；当前 test02 已升级导致旧入口被提前拒绝，所以仍需在匹配的新 V2 部署上完成最终复现与修复验证。本次没有修改业务源码，也没有更改 test02 的安装或系统策略。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
