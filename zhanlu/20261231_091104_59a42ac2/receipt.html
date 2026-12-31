@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zhanlu 任务完整回复</title>
+<style>
+body{font-family:-apple-system,"Microsoft YaHei",sans-serif;max-width:920px;margin:0 auto;padding:24px;line-height:1.85;color:#1f2329;background:#fff}
+h1{font-size:20px;border-bottom:2px solid #e5e6eb;padding-bottom:8px}
+h2,h3{border-bottom:1px solid #e5e6eb;padding-bottom:4px;margin-top:26px}
+.meta{color:#646a73;font-size:12px;margin:8px 0 20px}
+pre{background:#f6f8fa;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px}
+code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e6eb;padding:6px 10px}
+blockquote{border-left:4px solid #2f54eb;margin:0;padding:2px 14px;color:#495057;background:#f8f9fa}
+.mermaid{background:#fff;text-align:center;padding:8px;overflow-x:auto}
+</style></head><body>
+<h1>Zhanlu 任务完整回复</h1><div class="meta">生成时间：2026-12-31 09:11:03 · WorkBuddy → Zhanlu 指令回执完整文档</div>
+<div id="content">正在渲染…</div>
+<script id="src" type="text/markdown">"核心问题在于：**我把“模拟环境的无害测试”当成了“真实产品链路复现”，又把“没有看到弹窗”当成了“问题不存在或已解决”。** 环境和代码都具备，是我没有走到真实入口。\n\n## 具体差在哪里\n\n### 1. 没有启动真实的 V2 `ctp-usr-svc.exe` 调用链\n\n我测试的是自己编译的临时探针、PowerShell、计划任务，没有真正经过：\n\n```text\nCtpMainService\n  → process.run.v2\n  → Tool RPC / ServiceBus\n  → ctp-usr-svc.exe\n  → GuestV2Invocation\n  → CProcessHandler::RunDirect\n  → powershell.exe\n```\n\n临时探针可以模拟 `CreateProcessW` 标志和环境，但模拟不了：\n\n- 真实 `ctp-usr-svc.exe` 的进程身份和父链；\n- 生产签名、安装路径和文件信誉；\n- `ctp-monitor-svc → ctp-main-svc → WTSQueryUserToken → CreateProcessAsUserW` 的跨会话进程谱系；\n- 服务总线委托和真实 Tool RPC 请求形态。\n\n因此这些测试不能作为生产告警的复现或排除依据。\n\n### 2. 没有使用当前 V2 构建和标准测试流程\n\n仓库明确提供 `ctp_ai/autotest`、`ctp_ai/basic-check`、`ctp_ai/build`，本应使用标准流程构建并启动当前 `CtpMainService + CtpUsrService`，再走真实工具调用。\n\n我发现了本地只有 12 月 21 日旧构建，担心启动完整服务有副作用，就停在临时探针上。这是测试边界处理不当：应该使用独立测试机/隔离环境或明确报告阻塞，而不是用不等价探针得出否定结论。\n\n### 3. 没有用导致告警的真实脚本内容测试\n\n我测试的是：\n\n```powershell\nWrite-Output 'CTP_QA_X_REPRO_OK'\nGet-Date\n```\n\n而截图现场是类似：\n\n```text\nv1-pscheckmy8ghgd8.ps1\nwb_ps1_smoketest_test02.ps1\n```\n\n奇安信/CMSS 的告警很可能与脚本内容、命令行、父进程和会话的组合有关。**无害脚本不弹窗，不等于真实测试脚本不弹窗。** 我没有取得告警时的确切脚本哈希、正文、请求参数和触发命令。\n\n### 4. 告警观测方式不完整\n\n我多次用窗口标题过滤：\n\n```powershell\nMainWindowTitle -match \"QAX|Tianqing|Qianxin|powershell\"\n```\n\n而实际弹窗标题可能是：\n\n```text\nCMSS终端防护软件 - 进程防护提醒\nCMSS终端防护软件 - 无文件攻击防护提醒\n```\n\n过滤条件没有 `CMSS`，所以“没有检测到弹窗”的观测并不可靠。应枚举全部可见窗口或使用 UI Automation，并同时从终端防护控制台/日志读取规则 ID 和处置动作。\n\n### 5. 没有先拿到告警规则原文\n\n我没有拿到最关键的证据：\n\n- 命中的规则 ID 和规则名称；\n- 完整命令行；\n- 父进程链和会话号；\n- 是否仅告警还是阻断；\n- 实际脚本内容/哈希；\n- 当时运行的二进制版本和签名；\n- 主服务放行时的同维度对照。\n\n在不知道命中的具体规则前，我把通用的 `-EncodedCommand` 高置信特征直接当成根因，这是推测过度。后续侧路审核也只是指出它“最可能”，并没有说已经证实。\n\n### 6. 对照实验没有真正控制变量\n\n`main_service` 放行链和 V2 session 1 链同时存在多个差异：\n\n| 变量 | main_service 旧脚本链 | V2 user_session 链 |\n|---|---|---|\n| 命令形态 | `-ExecutionPolicy Bypass -File` | `-NoLogo -NoProfile -NonInteractive -EncodedCommand` |\n| 启动 API | QProcess | `CreateProcessW` 挂起、Job、句柄白名单 |\n| 环境 | 继承服务环境 | 只有 `SystemRoot` |\n| 身份 | SYSTEM/session 0 | 登录用户/session 1 |\n| 父进程 | `ctp-main-svc` | `ctp-usr-svc` |\n| 工作目录 | 服务默认目录 | `Documents\\CtpGuestTool` |\n| 脚本来源 | 下载后 MD5 校验 | 客户端命令正文 |\n\n我一开始没有用真实 V2 链路固定其他变量、只翻转一个变量，而是构造了多种近似环境；这些结果只能提供线索，不能定位告警原因。\n\n### 7. 测试方法一度偏离安全边界\n\n为了构造“非子进程的 session 1 进程”，我创建了临时隐藏 LNK，触发了：\n\n```text\nLnk.Win32.PowerShellHR.B\n```\n\n这是“可疑快捷方式投放 PowerShell”的另一条规则，不是原来的 `ctp-usr-svc.exe → powershell.exe` 规则。它不仅污染了证据，也增加了终端告警。正确做法应是使用真实服务入口或受控测试程序，而不是构造类似攻击的启动文件。\n\n### 8. 没有及时识别 `main_service` 真正被放行的代码路径\n\n我早期只知道主服务旧 Guest Tool Shell 被移除，但没有第一时间追到真正执行脚本的是：\n\n```text\nvdagent_module/CScriptExecModule.cpp\nScriptExecDef.h\n```\n\n它使用：\n\n```text\npowershell -ExecutionPolicy Bypass -File <script>\n```\n\n并由 QProcess 启动。这个最关键的现成对照，直到旁路审核才被完整指出，说明我对“主服务能跑但用户会话报”的差异追踪不够系统。\n\n## 我正确的做法应该是什么\n\n1. 锁定告警现场：规则 ID、脚本正文/哈希、命令行、进程树、用户/会话、二进制版本和签名。\n2. 用标准构建流程编译当前 V2，启动真实 `CtpMainService + CtpUsrService`。\n3. 让 `ctp-monitor-svc` 或现有服务拉起 session 1 的 `ctp-usr-svc.exe`。\n4. 通过真实 `process.run.v2` 请求执行告警脚本，而不是临时探针。\n5. 捕获所有可见窗口和 CMSS 控制台日志，确认弹窗是否出现。\n6. 复现后固定所有条件，逐项切换：\n   - EncodedCommand ↔ Bypass -File ↔ 普通 -File；\n   - 仅 SystemRoot ↔ 白名单用户环境；\n   - ctp-usr-svc 父链 ↔ 普通用户父链；\n   - session 1 登录用户 ↔ session 0 SYSTEM。\n7. 每次只改一个变量，记录告警规则和退出结果；未复现就不能宣称修复有效。\n\n**总结：我不差在环境或代码，差在测试入口不真实、观测不可靠、变量未隔离、没有先拿到规则证据，以及把“未复现”过早表述成“无法触发/没有验证必要”。目前最多能说的是：我的临时模拟未触发弹窗；不能说真实 V2 链路不触发，更不能说问题已经解决。**"</script>
+<script src="https://registry.npmmirror.com/marked/12.0.2/files/lib/marked.umd.js"></script>
+<script src="https://registry.npmmirror.com/mermaid/10.9.1/files/dist/mermaid.min.js"></script>
+<script>
+const md = JSON.parse(document.getElementById("src").textContent);
+let html;
+try { html = marked.parse(md); }
+catch (e) { html = "<pre>" + e + "</pre>"; }
+html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g,
+  (m, c) => '<div class="mermaid">' + c + "</div>");
+document.getElementById("content").innerHTML = html;
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+</body></html>
